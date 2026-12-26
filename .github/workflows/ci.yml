@@ -36,7 +36,7 @@ jobs:
         run: go test -p 1 -count=1 ./...
 
   linux-packages:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, sg8, plugged-host]
     needs: [go-check]
     steps:
       - uses: actions/checkout@v4
@@ -47,14 +47,7 @@ jobs:
           cache: true
 
       - name: Build Linux packages
-        run: make linux
-
-      - name: Build Arch Linux package
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD/build/linux-amd64:/pkg" -w /pkg \
-            archlinux:base-devel \
-            bash -lc 'makepkg --nodeps --noconfirm --skipinteg -f && rm -rf src pkg'
+        run: go tool mygo build -platform linux/amd64 -skip-installer
 
       - name: Package portable tarball and checksums
         run: bash scripts/package-linux.sh
@@ -67,7 +60,10 @@ jobs:
           fi
 
       - name: Generate SHA256 checksums
-        run: make checksums
+        run: |
+          find build \( -path build/tools -o -path build/AppImage-out \) -prune -o -type f \( -name '*.exe' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.AppImage' \) -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum > build/SHA256SUMS
+          test -s build/SHA256SUMS
+          cat build/SHA256SUMS
 
       - name: Upload Linux packages
         uses: actions/upload-artifact@v4
@@ -81,9 +77,39 @@ jobs:
             build/linux-amd64/plume-launcher-512x512.png
             build/linux-amd64/*.AppImage
             build/linux-amd64/*.tar.gz
-            build/linux-amd64/*.pkg.tar.zst
             build/linux-amd64/SHA256SUMS
             build/SHA256SUMS
+
+  linux-arch-package:
+    runs-on: ubuntu-latest
+    needs: [linux-packages]
+    steps:
+      - name: Download Linux build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: plume-launcher-linux-packages
+          path: build
+
+      - name: Build Arch Linux package
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/build/linux-amd64:/pkg" -w /pkg \
+            archlinux:base-devel \
+            bash -lc 'makepkg --nodeps --noconfirm --skipinteg -f && rm -rf src pkg'
+
+      - name: Generate Arch package SHA256 checksum
+        run: |
+          cd build/linux-amd64
+          sha256sum *.pkg.tar.zst > SHA256SUMS-arch
+          cat SHA256SUMS-arch
+
+      - name: Upload Arch Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: plume-launcher-arch-package
+          path: |
+            build/linux-amd64/*.pkg.tar.zst
+            build/linux-amd64/SHA256SUMS-arch
 
   windows-portable-build:
     runs-on: windows-latest
