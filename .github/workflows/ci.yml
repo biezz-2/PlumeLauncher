@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   go-check:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, sg8, plugged-host]
     steps:
       - uses: actions/checkout@v4
 
