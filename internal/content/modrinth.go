@@ -6,8 +6,10 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,7 +22,7 @@ import (
 
 const (
 	defaultModrinthBaseURL = "https://api.modrinth.com/v2"
-	defaultUserAgent       = "PlumeLauncher/1.3.0 (https://github.com/biezz-2/PlumeLauncher)"
+	defaultUserAgent       = "PlumeLauncher/1.3.1 (https://github.com/biezz-2/PlumeLauncher)"
 )
 
 // ModrinthClient talks to Modrinth API v2 for browsing and downloading
@@ -28,8 +30,27 @@ const (
 type ModrinthClient struct {
 	BaseURL            string
 	HTTPClient         *http.Client
+	DownloadHTTPClient *http.Client
+	DownloadRetryDelay time.Duration // base retry backoff (defaults to 500ms)
 	UserAgent          string
 	SkipHostValidation bool // test-only hook for httptest.NewServer
+}
+
+func defaultDownloadHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 0, // no total-body timeout for binary file downloads
+		Transport: &http.Transport{
+			Proxy: http.ProxyFromEnvironment,
+			DialContext: (&net.Dialer{
+				Timeout:   20 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}).DialContext,
+			TLSHandshakeTimeout:   20 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			IdleConnTimeout:       90 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		},
+	}
 }
 
 // NewModrinthClient creates a Modrinth API v2 client with safe defaults.
@@ -39,7 +60,8 @@ func NewModrinthClient() *ModrinthClient {
 		HTTPClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
-		UserAgent: defaultUserAgent,
+		DownloadHTTPClient: defaultDownloadHTTPClient(),
+		UserAgent:          defaultUserAgent,
 	}
 }
 
@@ -55,6 +77,18 @@ func (c *ModrinthClient) httpClient() *http.Client {
 		return c.HTTPClient
 	}
 	return &http.Client{Timeout: 30 * time.Second}
+}
+
+func (c *ModrinthClient) downloadClient() *http.Client {
+	if c.DownloadHTTPClient != nil {
+		return c.DownloadHTTPClient
+	}
+	if c.HTTPClient != nil {
+		cp := *c.HTTPClient
+		cp.Timeout = 0
+		return &cp
+	}
+	return defaultDownloadHTTPClient()
 }
 
 func (c *ModrinthClient) userAgent() string {
@@ -348,6 +382,22 @@ func modrinthLoadersFor(kind ContentKind, loader string) []string {
 	}
 }
 
+func versionMatchesLoader(v CatalogVersion, kind ContentKind, loader string) bool {
+	allowed := modrinthLoadersFor(kind, loader)
+	if len(allowed) == 0 || len(v.Loaders) == 0 {
+		return true
+	}
+	for _, vl := range v.Loaders {
+		norm := strings.ToLower(strings.TrimSpace(vl))
+		for _, al := range allowed {
+			if norm == al {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ResolveDependencies returns root followed by any required dependencies
 // resolved recursively (up to depth 3) without duplicates.
 func (c *ModrinthClient) ResolveDependencies(ctx context.Context, root CatalogVersion, kind ContentKind, mcVersion, loader string) ([]CatalogVersion, error) {
@@ -382,18 +432,31 @@ func (c *ModrinthClient) ResolveDependencies(ctx context.Context, root CatalogVe
 
 		var resolved *CatalogVersion
 		var err error
+		fallbackProjectID := cur.dep.ProjectID
 		if cur.dep.VersionID != "" {
-			resolved, err = c.GetVersion(ctx, cur.dep.VersionID)
-		} else if cur.dep.ProjectID != "" {
-			versions, vErr := c.ProjectVersions(ctx, cur.dep.ProjectID, kind, mcVersion, loader)
+			cand, gErr := c.GetVersion(ctx, cur.dep.VersionID)
+			if gErr == nil && cand != nil {
+				if fallbackProjectID == "" {
+					fallbackProjectID = cand.ProjectID
+				}
+				if versionMatchesLoader(*cand, kind, loader) {
+					resolved = cand
+				}
+			} else {
+				err = gErr
+			}
+		}
+		if resolved == nil && fallbackProjectID != "" && !visited[fallbackProjectID] {
+			versions, vErr := c.ProjectVersions(ctx, fallbackProjectID, kind, mcVersion, loader)
 			if vErr == nil && len(versions) > 0 {
 				v := versions[0]
 				resolved = &v
+				err = nil
 			} else {
 				err = vErr
 			}
 		}
-		if err != nil || resolved == nil {
+		if err != nil || resolved == nil || !versionMatchesLoader(*resolved, kind, loader) {
 			continue
 		}
 		if visited[resolved.ProjectID] {
@@ -411,7 +474,34 @@ func (c *ModrinthClient) ResolveDependencies(ctx context.Context, root CatalogVe
 	return result, nil
 }
 
-// DownloadToFile streams a file to destPath atomically and verifies SHA-512 (or SHA-1).
+type downloadStatusError struct {
+	statusCode int
+}
+
+func (e downloadStatusError) Error() string {
+	return fmt.Sprintf("download failed with status %d", e.statusCode)
+}
+
+func isRetryableDownloadErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) {
+		return false
+	}
+	var statusErr downloadStatusError
+	if errors.As(err, &statusErr) {
+		return statusErr.statusCode == http.StatusTooManyRequests || statusErr.statusCode >= 500
+	}
+	lower := strings.ToLower(err.Error())
+	if strings.Contains(lower, "sha512 mismatch") || strings.Contains(lower, "sha1 mismatch") {
+		return false
+	}
+	return true
+}
+
+// DownloadToFile streams a file to destPath atomically and verifies SHA-512 (or SHA-1),
+// retrying transient network or upstream 5xx/429 failures up to 3 attempts.
 func (c *ModrinthClient) DownloadToFile(ctx context.Context, rawURL, destPath, expectedSHA512, expectedSHA1 string) (int64, string, error) {
 	if !c.SkipHostValidation {
 		if err := security.ValidateArtifactURL(rawURL); err != nil {
@@ -422,20 +512,49 @@ func (c *ModrinthClient) DownloadToFile(ctx context.Context, rawURL, destPath, e
 		return 0, "", err
 	}
 
+	const maxAttempts = 3
+	baseDelay := c.DownloadRetryDelay
+	if baseDelay <= 0 {
+		baseDelay = 500 * time.Millisecond
+	}
+
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			delay := baseDelay * time.Duration(1<<(attempt-1))
+			select {
+			case <-ctx.Done():
+				return 0, "", ctx.Err()
+			case <-time.After(delay):
+			}
+		}
+		written, got512, err := c.downloadToFileOnce(ctx, rawURL, destPath, expectedSHA512, expectedSHA1)
+		if err == nil {
+			return written, got512, nil
+		}
+		lastErr = err
+		if !isRetryableDownloadErr(err) || ctx.Err() != nil {
+			return 0, "", err
+		}
+	}
+	return 0, "", lastErr
+}
+
+func (c *ModrinthClient) downloadToFileOnce(ctx context.Context, rawURL, destPath, expectedSHA512, expectedSHA1 string) (int64, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return 0, "", err
 	}
 	req.Header.Set("User-Agent", c.userAgent())
 
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.downloadClient().Do(req)
 	if err != nil {
 		return 0, "", err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return 0, "", fmt.Errorf("download failed with status %d", resp.StatusCode)
+		return 0, "", downloadStatusError{statusCode: resp.StatusCode}
 	}
 
 	partPath := destPath + ".part"

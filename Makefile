@@ -1,5 +1,5 @@
 APP_NAME := plume-launcher
-VERSION := 1.3.0
+VERSION := 1.3.1
 
 .PHONY: help deps doctor dev build windows linux package-linux arch all run package test test-coverage check check-all checksums
 

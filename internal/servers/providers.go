@@ -383,7 +383,7 @@ func (p *ProviderClient) fetchBytes(ctx context.Context, rawURL string) ([]byte,
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "PlumeLauncher/1.3.0")
+	req.Header.Set("User-Agent", "PlumeLauncher/1.3.1")
 	resp, err := p.httpClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -403,7 +403,7 @@ func (p *ProviderClient) downloadVerified(ctx context.Context, rawURL, destPath,
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "PlumeLauncher/1.3.0")
+	req.Header.Set("User-Agent", "PlumeLauncher/1.3.1")
 	resp, err := p.httpClient.Do(req)
 	if err != nil {
 		return err

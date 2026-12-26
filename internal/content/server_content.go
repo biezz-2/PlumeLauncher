@@ -150,7 +150,7 @@ func (m *Manager) InstallServerFromModrinth(ctx context.Context, serverID, proje
 
 	manifest := loadManifest(serverDir)
 	var result InstallResult
-	for _, ver := range chain {
+	for idx, ver := range chain {
 		safeName := sanitizeFileName(ver.FileName)
 		destPath, rErr := security.ResolveUnderRoot(dir, safeName)
 		if rErr != nil {
@@ -160,6 +160,12 @@ func (m *Manager) InstallServerFromModrinth(ctx context.Context, serverID, proje
 		if _, statErr := os.Stat(destPath); statErr == nil {
 			result.Skipped = append(result.Skipped, safeName)
 			continue
+		}
+		if idx > 0 {
+			if existing, ok := installedProjectFile(dir, kind, "", manifest, ver.ProjectID); ok {
+				result.Skipped = append(result.Skipped, existing)
+				continue
+			}
 		}
 
 		written, sha512Hex, dlErr := client.DownloadToFile(ctx, ver.DownloadURL, destPath, ver.SHA512, ver.SHA1)
@@ -171,6 +177,10 @@ func (m *Manager) InstallServerFromModrinth(ctx context.Context, serverID, proje
 		if displayName == "" {
 			displayName = humanizeFileName(safeName)
 		}
+		itemSlug := ""
+		if idx == 0 {
+			itemSlug = projectIDOrSlug
+		}
 		item := InstalledItem{
 			ID:            manifestKey(kind, "", safeName),
 			FileName:      safeName,
@@ -181,7 +191,7 @@ func (m *Manager) InstallServerFromModrinth(ctx context.Context, serverID, proje
 			ModifiedAt:    time.Now(),
 			Source:        "modrinth",
 			ProjectID:     ver.ProjectID,
-			Slug:          projectIDOrSlug,
+			Slug:          itemSlug,
 			VersionID:     ver.ID,
 			VersionNumber: ver.VersionNumber,
 			SHA512:        sha512Hex,
@@ -192,7 +202,7 @@ func (m *Manager) InstallServerFromModrinth(ctx context.Context, serverID, proje
 			DisplayName:   displayName,
 			Source:        "modrinth",
 			ProjectID:     ver.ProjectID,
-			Slug:          projectIDOrSlug,
+			Slug:          itemSlug,
 			VersionID:     ver.ID,
 			VersionNumber: ver.VersionNumber,
 			SHA512:        sha512Hex,
