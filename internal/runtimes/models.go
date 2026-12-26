@@ -7,11 +7,11 @@ var SupportedMajors = []int{8, 17, 21, 25}
 
 // ManagedRuntime represents a downloaded and extracted JDK runtime.
 type ManagedRuntime struct {
-	Major     int       `json:"major"`
-	Version   string    `json:"version"`
-	Path      string    `json:"path"`
-	Installed bool      `json:"installed"`
-	Size      int64     `json:"size,omitempty"`
+	Major     int    `json:"major"`
+	Version   string `json:"version"`
+	Path      string `json:"path"`
+	Installed bool   `json:"installed"`
+	Size      int64  `json:"size,omitempty"`
 }
 
 // JavaDownloadState tracks the state of an active or completed JDK download.

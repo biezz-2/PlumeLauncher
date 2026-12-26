@@ -35,11 +35,11 @@ func TestEffectiveSettingsOverrides(t *testing.T) {
 	inst := instances.Instance{
 		ID: "test",
 		Settings: instances.Settings{
-			MinRamMB:     instances.IntPtr(2048),
-			MaxRamMB:     instances.IntPtr(8192),
-			ResolutionW:  instances.IntPtr(1920),
-			ResolutionH:  instances.IntPtr(1080),
-			JavaPath:     instances.StringPtr("/custom/java"),
+			MinRamMB:      instances.IntPtr(2048),
+			MaxRamMB:      instances.IntPtr(8192),
+			ResolutionW:   instances.IntPtr(1920),
+			ResolutionH:   instances.IntPtr(1080),
+			JavaPath:      instances.StringPtr("/custom/java"),
 			GPUPreference: instances.StringPtr("discrete"),
 		},
 	}

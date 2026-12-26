@@ -21,6 +21,15 @@ var trustedArtifactHosts = map[string]struct{}{
 	"meta.fabricmc.net":                {},
 	"maven.quiltmc.org":                {},
 	"meta.quiltmc.org":                 {},
+	"maven.minecraftforge.net":         {},
+	"files.minecraftforge.net":         {},
+	"maven.neoforged.net":              {},
+	"meta.legacyfabric.net":            {},
+	"maven.legacyfabric.net":           {},
+	"repo1.maven.org":                  {},
+	"fill.papermc.io":                  {},
+	"fill-data.papermc.io":             {},
+	"api.purpurmc.org":                 {},
 	"github.com":                       {},
 }
 

@@ -12,9 +12,12 @@ import (
 // Asset keys must match names uploaded to the Discord application's
 // Art Assets section exactly; unknown keys render as empty boxes.
 const (
-	AssetPlumeMark = "plume_mark"
-	AssetFabric    = "fabric"
-	AssetQuilt     = "quilt"
+	AssetPlumeMark    = "plume_mark"
+	AssetFabric       = "fabric"
+	AssetQuilt        = "quilt"
+	AssetForge        = "forge"
+	AssetNeoForge     = "neoforge"
+	AssetLegacyFabric = "legacyfabric"
 )
 
 // GameStartTime anchors the elapsed clock to the process start.
@@ -63,6 +66,12 @@ func loaderLabel(loader string) string {
 		return "Fabric"
 	case "quilt":
 		return "Quilt"
+	case "forge":
+		return "Forge"
+	case "neoforge":
+		return "NeoForge"
+	case "legacyfabric":
+		return "Legacy Fabric"
 	case "vanilla":
 		return "Vanilla"
 	default:
@@ -131,6 +140,12 @@ func loaderAssetKey(loader string) string {
 		return AssetFabric
 	case "quilt":
 		return AssetQuilt
+	case "forge":
+		return AssetForge
+	case "neoforge":
+		return AssetNeoForge
+	case "legacyfabric":
+		return AssetLegacyFabric
 	default:
 		return ""
 	}

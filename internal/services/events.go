@@ -11,6 +11,8 @@ const (
 	EventLaunchState          = "launch-state"
 	EventLogLine              = "log-line"
 	EventJavaDownloadProgress = "java-download-progress"
+	EventServerState          = "server-state"
+	EventServerLogLine        = "server-log-line"
 )
 
 // DownloadProgressEvent is emitted during download operations.
@@ -78,4 +80,18 @@ func emit(sink EventSink, name string, data any) {
 	if sink != nil {
 		sink.Emit(Event{Name: name, Data: data})
 	}
+}
+
+// ServerStateEvent is emitted when a managed local server changes state.
+type ServerStateEvent struct {
+	ServerID string `json:"serverId"`
+	State    string `json:"state"`
+	Error    string `json:"error,omitempty"`
+}
+
+// ServerLogLineEvent is emitted for local server console output.
+type ServerLogLineEvent struct {
+	ServerID string `json:"serverId"`
+	Level    string `json:"level"`
+	Message  string `json:"message"`
 }

@@ -39,6 +39,9 @@ var loaders = []struct {
 	{"vanilla", "Vanilla"},
 	{"fabric", "Fabric"},
 	{"quilt", "Quilt"},
+	{"forge", "Forge"},
+	{"neoforge", "NeoForge"},
+	{"legacyfabric", "Legacy Fabric"},
 }
 
 // CreateDialog is the cover-first Create instance modal.
@@ -68,18 +71,24 @@ func CreateDialog(a *appmodel.App) {
 				})
 				ui.Column().Style(s.Gap(6)).Children(func() {
 					ui.Text("Loader").Style(fieldLabel)
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-						for _, l := range loaders {
-							id, label := l.id, l.label
-							primitives.SegmentContent(label, func() bool { return a.Create.Get().Loader == id }, func() { a.SetCreateLoader(id) }, func() {
-								ui.Image(assets.LoaderIcon(id)).Style(s.Width(24), s.Height(24), s.Radius(6))
-								ui.Text(label).Style(s.FontSize(13), s.FontWeight(s.Bold))
-							}).Style(loaderSegSt, s.Dynamic(func() s.Attr {
-								if a.Create.Get().Loader == id {
-									return s.Background(theme.Strip)
+					ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+						for rowStart := 0; rowStart < len(loaders); rowStart += 3 {
+							rowEnd := min(rowStart+3, len(loaders))
+							rowSlice := loaders[rowStart:rowEnd]
+							ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+								for _, l := range rowSlice {
+									id, label := l.id, l.label
+									primitives.SegmentContent(label, func() bool { return a.Create.Get().Loader == id }, func() { a.SetCreateLoader(id) }, func() {
+										ui.Image(assets.LoaderIcon(id)).Style(s.Width(24), s.Height(24), s.Radius(6))
+										ui.Text(label).Style(s.FontSize(13), s.FontWeight(s.Bold))
+									}).Style(loaderSegSt, s.Dynamic(func() s.Attr {
+										if a.Create.Get().Loader == id {
+											return s.Background(theme.Strip)
+										}
+										return s.Background(theme.MetaStrip)
+									}))
 								}
-								return s.Background(theme.MetaStrip)
-							}))
+							})
 						}
 					})
 				})

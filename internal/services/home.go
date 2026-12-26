@@ -45,7 +45,7 @@ func (s *HomeService) SupportedVersions(loader string) ([]string, error) {
 		}
 		return versions, nil
 	}
-	if loader != "fabric" && loader != "quilt" {
+	if !isModLoader(loader) {
 		return nil, NewValidationError("Pick a valid loader.", "loader")
 	}
 	versions, err := client.SupportedLoaderVersions(context.Background(), loader)
@@ -57,7 +57,7 @@ func (s *HomeService) SupportedVersions(loader string) ([]string, error) {
 
 // LoaderVersions returns versions of the selected Fabric or Quilt loader.
 func (s *HomeService) LoaderVersions(loader, gameVersion string) ([]string, error) {
-	if loader != "fabric" && loader != "quilt" {
+	if !isModLoader(loader) {
 		return nil, NewValidationError("Pick a valid loader.", "loader")
 	}
 	versions, err := metadata.NewClient(s.DataRoot).LoaderVersions(context.Background(), loader, gameVersion)
@@ -98,6 +98,15 @@ func (s *HomeService) DeleteInstance(id string) error {
 	return nil
 }
 
+func isModLoader(loader string) bool {
+	switch loader {
+	case "fabric", "quilt", "forge", "neoforge", "legacyfabric":
+		return true
+	default:
+		return false
+	}
+}
+
 func parseLoader(value string) (instances.LoaderType, error) {
 	switch value {
 	case "", "vanilla":
@@ -106,6 +115,12 @@ func parseLoader(value string) (instances.LoaderType, error) {
 		return instances.LoaderFabric, nil
 	case "quilt":
 		return instances.LoaderQuilt, nil
+	case "forge":
+		return instances.LoaderForge, nil
+	case "neoforge":
+		return instances.LoaderNeoForge, nil
+	case "legacyfabric":
+		return instances.LoaderLegacyFabric, nil
 	default:
 		return "", NewValidationError("Pick a valid loader.", "loader")
 	}
@@ -120,6 +135,12 @@ func (s *HomeService) resolveInstanceDetail(ctx context.Context, inst *instances
 		detail, err = client.ResolveFabric(ctx, inst.MCVersion, inst.LoaderVersion)
 	case instances.LoaderQuilt:
 		detail, err = client.ResolveQuilt(ctx, inst.MCVersion, inst.LoaderVersion)
+	case instances.LoaderLegacyFabric:
+		detail, err = client.ResolveLegacyFabric(ctx, inst.MCVersion, inst.LoaderVersion)
+	case instances.LoaderForge:
+		detail, err = client.ResolveForge(ctx, inst.MCVersion, inst.LoaderVersion)
+	case instances.LoaderNeoForge:
+		detail, err = client.ResolveNeoForge(ctx, inst.MCVersion, inst.LoaderVersion)
 	default:
 		detail, err = client.ResolveVersionChain(ctx, inst.MCVersion)
 	}

@@ -5,16 +5,33 @@ import (
 )
 
 // ResolveMavenPath converts a Maven coordinate to a relative path.
+// Supports "group:artifact:version", "group:artifact:version:classifier",
+// and optional "@ext" packaging suffixes (defaulting to "jar").
 // "com.mojang:logging:1.0.0" → "com/mojang/logging/1.0.0/logging-1.0.0.jar"
 func ResolveMavenPath(name string) string {
+	ext := "jar"
+	if idx := strings.Index(name, "@"); idx != -1 {
+		ext = name[idx+1:]
+		name = name[:idx]
+		if ext == "" {
+			return ""
+		}
+	}
 	parts := strings.Split(name, ":")
-	if len(parts) != 3 {
+	if len(parts) < 3 || len(parts) > 4 {
 		return ""
 	}
 	group := strings.ReplaceAll(parts[0], ".", "/")
 	artifact := parts[1]
 	version := parts[2]
-	return group + "/" + artifact + "/" + version + "/" + artifact + "-" + version + ".jar"
+	if group == "" || artifact == "" || version == "" {
+		return ""
+	}
+	file := artifact + "-" + version
+	if len(parts) == 4 && parts[3] != "" {
+		file += "-" + parts[3]
+	}
+	return group + "/" + artifact + "/" + version + "/" + file + "." + ext
 }
 
 // ResolveNativePath returns the classifier path for a native library.

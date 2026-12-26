@@ -40,14 +40,20 @@ var (
 	searchSt    = s.Of(s.Width(s.Fill), s.Height(40), s.FontSize(13))
 )
 
-var loaderChoices = []string{"", "vanilla", "fabric", "quilt"}
+var loaderChoices = []string{"", "vanilla", "fabric", "quilt", "forge", "neoforge", "legacyfabric"}
 var sortChoices = []string{"recent", "newest", "oldest", "name"}
 
 func loaderLabel(v string) string {
-	if v == "" {
+	switch v {
+	case "":
 		return "All loaders"
+	case "neoforge":
+		return "NeoForge"
+	case "legacyfabric":
+		return "Legacy Fabric"
+	default:
+		return strings.ToUpper(v[:1]) + v[1:]
 	}
-	return strings.ToUpper(v[:1]) + v[1:]
 }
 
 func sortLabel(v string) string {
@@ -336,6 +342,12 @@ func chipLoader(l instances.LoaderType) s.Attr {
 		return s.Of(chip, s.Background(theme.WarningTint), s.TextColor(s.Palette.Warning))
 	case instances.LoaderQuilt:
 		return s.Of(chip, s.Background(theme.Quilt.Alpha(0.18)), s.TextColor(theme.Quilt))
+	case instances.LoaderForge:
+		return s.Of(chip, s.Background(theme.Forge.Alpha(0.18)), s.TextColor(theme.Forge))
+	case instances.LoaderNeoForge:
+		return s.Of(chip, s.Background(theme.NeoForge.Alpha(0.18)), s.TextColor(theme.NeoForge))
+	case instances.LoaderLegacyFabric:
+		return s.Of(chip, s.Background(theme.LegacyFabric.Alpha(0.18)), s.TextColor(theme.LegacyFabric))
 	default:
 		return s.Of(chip, s.Background(theme.SuccessTint), s.TextColor(s.Palette.Success))
 	}
@@ -349,6 +361,12 @@ func chipLoaderBanner(l instances.LoaderType) s.Attr {
 		return s.Of(chip, s.Background(theme.BannerFabric), s.TextColor(theme.OnBanner))
 	case instances.LoaderQuilt:
 		return s.Of(chip, s.Background(theme.BannerQuilt), s.TextColor(theme.OnBanner))
+	case instances.LoaderForge:
+		return s.Of(chip, s.Background(theme.BannerForge), s.TextColor(theme.OnBanner))
+	case instances.LoaderNeoForge:
+		return s.Of(chip, s.Background(theme.BannerNeoForge), s.TextColor(theme.OnBanner))
+	case instances.LoaderLegacyFabric:
+		return s.Of(chip, s.Background(theme.BannerLegacyFabric), s.TextColor(theme.OnBanner))
 	default:
 		return s.Of(chip, s.Background(theme.BannerVanilla), s.TextColor(theme.OnBanner))
 	}

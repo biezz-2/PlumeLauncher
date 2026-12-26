@@ -360,6 +360,12 @@ func loaderLabel(loader string) string {
 		return "Fabric"
 	case "quilt":
 		return "Quilt"
+	case "forge":
+		return "Forge"
+	case "neoforge":
+		return "NeoForge"
+	case "legacyfabric":
+		return "Legacy Fabric"
 	case "vanilla":
 		return "Vanilla"
 	}

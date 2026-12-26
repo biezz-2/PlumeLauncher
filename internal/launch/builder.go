@@ -329,6 +329,8 @@ func replaceVars(s string, version metadata.VersionDetail, opts Options) string 
 		"${launcher_name}":         "PlumeLauncher",
 		"${launcher_version}":      "1.3.0",
 		"${classpath}":             buildClasspath(version, opts),
+		"${library_directory}":     libraryDirectory(opts),
+		"${classpath_separator}":   classpathSeparator(),
 		"${resolution_width}":      fmt.Sprintf("%d", opts.Width),
 		"${resolution_height}":     fmt.Sprintf("%d", opts.Height),
 		"${quickPlayPath}":         "",
@@ -377,7 +379,7 @@ func buildClasspath(version metadata.VersionDetail, opts Options) string {
 		if !metadata.ShouldDownload(lib.Rules, launchSystem(opts)) {
 			continue
 		}
-		if lib.Downloads != nil && lib.Downloads.Artifact.URL != "" {
+		if lib.Downloads != nil && (lib.Downloads.Artifact.URL != "" || lib.Downloads.Artifact.Path != "") {
 			path := lib.Downloads.Artifact.Path
 			if path == "" {
 				path = metadata.ResolveMavenPath(lib.Name)
@@ -394,4 +396,20 @@ func buildClasspath(version metadata.VersionDetail, opts Options) string {
 		sep = ";"
 	}
 	return strings.Join(paths, sep)
+}
+
+func libraryDirectory(opts Options) string {
+	root := opts.ClasspathRoot
+	if root == "" {
+		root = opts.GameDir
+	}
+	root, _ = filepath.Abs(root)
+	return filepath.Join(root, metadata.ResolveLibraryDir())
+}
+
+func classpathSeparator() string {
+	if runtime.GOOS == "windows" {
+		return ";"
+	}
+	return ":"
 }

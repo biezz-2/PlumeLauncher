@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"plumelauncher/internal/instances"
+	"plumelauncher/internal/servers"
 	"plumelauncher/internal/services"
 
 	"github.com/egoist/mygo/ui"
@@ -23,6 +24,9 @@ type Model struct {
 	JavaProgress  *services.JavaDownloadProgressEvent
 	JavaDownloads map[int]services.JavaDownloadProgressEvent
 	Accounts      []services.Account
+	Servers       []servers.Server
+	ServerStates  map[string]string
+	ServerLogs    map[string][]services.ServerLogLineEvent
 }
 
 // App owns the store and the backend services the shell composes.
@@ -70,14 +74,26 @@ type App struct {
 	deviceGenCancel     func()
 	browserLoginGen     int
 	browserLoginCancel  func()
+	ActiveSection       *ui.Signal[string]
+	ServerSvc           *services.ServerService
+	ServerCreate        *ui.Signal[ServerCreateState]
+	ServerCreateOpen    *ui.Signal[bool]
+	ServerConsoleID     *ui.Signal[string]
+	ServerConsoleOpen   *ui.Signal[bool]
+	ServerEdit          *ui.Signal[ServerEditState]
+	ServerEditOpen      *ui.Signal[bool]
+	ServerDelete        *ui.Signal[ServerDeleteState]
+	ServerDeleteOpen    *ui.Signal[bool]
 }
 
 // NewApp builds the model empty; callers fill it from services.
 func NewApp() *App {
 	a := &App{
 		Store: ui.NewStore(Model{
-			States:    map[string]string{},
-			Downloads: map[string]services.DownloadProgressEvent{},
+			States:       map[string]string{},
+			Downloads:    map[string]services.DownloadProgressEvent{},
+			ServerStates: map[string]string{},
+			ServerLogs:   map[string][]services.ServerLogLineEvent{},
 		}),
 		Selected: ui.NewSignal(""),
 	}
@@ -87,6 +103,7 @@ func NewApp() *App {
 	a.InitSettings()
 	a.InitAccounts()
 	a.InitSkin()
+	a.InitServers()
 	return a
 }
 
@@ -212,6 +229,29 @@ func (a *App) Apply(ev services.Event) {
 				if len(m.Logs) > 500 {
 					m.Logs = m.Logs[len(m.Logs)-500:]
 				}
+			}
+		case services.EventServerState:
+			if p, ok := ev.Data.(services.ServerStateEvent); ok {
+				if m.ServerStates == nil {
+					m.ServerStates = map[string]string{}
+				}
+				m.ServerStates[p.ServerID] = p.State
+				for i := range m.Servers {
+					if m.Servers[i].ID == p.ServerID {
+						m.Servers[i].State = servers.ServerState(p.State)
+					}
+				}
+			}
+		case services.EventServerLogLine:
+			if p, ok := ev.Data.(services.ServerLogLineEvent); ok {
+				if m.ServerLogs == nil {
+					m.ServerLogs = map[string][]services.ServerLogLineEvent{}
+				}
+				logs := append(m.ServerLogs[p.ServerID], p)
+				if len(logs) > 500 {
+					logs = logs[len(logs)-500:]
+				}
+				m.ServerLogs[p.ServerID] = logs
 			}
 		case services.EventJavaDownloadProgress:
 			if p, ok := ev.Data.(services.JavaDownloadProgressEvent); ok {

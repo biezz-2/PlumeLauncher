@@ -9,6 +9,7 @@ import (
 	"plumelauncher/ui/appmodel"
 	"plumelauncher/ui/library"
 	"plumelauncher/ui/primitives"
+	serversui "plumelauncher/ui/servers"
 	"plumelauncher/ui/settings"
 	"plumelauncher/ui/setup"
 	"plumelauncher/ui/skins"
@@ -45,7 +46,13 @@ func shellContent(a *appmodel.App) {
 		ui.Column().Style(mainCol).Children(func() {
 			TopBar(a)
 			ui.Box().Style(screenBox).Children(func() {
-				library.View(a)
+				ui.DynamicOn(func() string { return a.ActiveSection.Get() }, func(section string) {
+					if section == "servers" {
+						serversui.View(a)
+						return
+					}
+					library.View(a)
+				})
 			})
 			ui.Show(func() bool { return a.Activity.Get().PanelOpen }, func() {
 				ui.Overlay(func() {
