@@ -371,13 +371,13 @@ func buildClasspath(version metadata.VersionDetail, opts Options) string {
 	clientPath := filepath.Join(root, "versions", clientVersion, clientVersion+".jar")
 	paths = append(paths, clientPath)
 
-	// Add allowed libraries
+	// Add allowed libraries (including locally extracted overlays such as OptiFine).
 	libDir := metadata.ResolveLibraryDir()
 	for _, lib := range version.Libraries {
 		if !metadata.ShouldDownload(lib.Rules, launchSystem(opts)) {
 			continue
 		}
-		if lib.Downloads != nil && lib.Downloads.Artifact.URL != "" {
+		if lib.Downloads != nil && (lib.Downloads.Artifact.URL != "" || lib.Downloads.Artifact.Path != "") {
 			path := lib.Downloads.Artifact.Path
 			if path == "" {
 				path = metadata.ResolveMavenPath(lib.Name)
