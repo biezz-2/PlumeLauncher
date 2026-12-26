@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"plumelauncher/internal/content"
@@ -209,8 +210,14 @@ func (s *ContentService) DeleteServerContent(serverID, fileName string) error {
 }
 
 func mapContentError(err error) error {
+	if errors.Is(err, context.Canceled) {
+		return NewCancelledError(err.Error())
+	}
 	msg := err.Error()
 	lower := strings.ToLower(msg)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return NewUpstreamError(msg)
+	}
 	switch {
 	case strings.Contains(lower, "not found"):
 		return NewNotFoundError(msg)
@@ -218,7 +225,14 @@ func mapContentError(err error) error {
 		return NewIncompatibleError(msg)
 	case strings.Contains(lower, "sha512") || strings.Contains(lower, "sha1"):
 		return NewIntegrityError(msg)
-	case strings.Contains(lower, "modrinth api") || strings.Contains(lower, "download failed"):
+	case strings.Contains(lower, "modrinth api") ||
+		strings.Contains(lower, "download failed") ||
+		strings.Contains(lower, "download ") ||
+		strings.Contains(lower, "deadline exceeded") ||
+		strings.Contains(lower, "timeout") ||
+		strings.Contains(lower, "connection reset") ||
+		strings.Contains(lower, "no such host") ||
+		strings.Contains(lower, "eof"):
 		return NewUpstreamError(msg)
 	default:
 		return NewValidationError(msg)

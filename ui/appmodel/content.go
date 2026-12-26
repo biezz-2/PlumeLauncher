@@ -95,6 +95,9 @@ func (a *App) LoadContent(kind content.ContentKind) {
 			v.SelectedProjectTitle = ""
 			v.Versions = nil
 			v.SelectedVersionID = ""
+			v.LoadingVersions = false
+			v.Searching = false
+			v.Installing = ""
 			v.Status = ""
 			v.Error = ""
 		})
@@ -230,7 +233,7 @@ func (a *App) LoadCatalogVersions(projectID, title string) {
 		versions, err := a.Content.ListCatalogVersions(context.Background(), instID, kind, projectID)
 		a.post(func() {
 			a.updateContent(func(v *ContentState) {
-				if v.SelectedProjectID != projectID {
+				if v.InstanceID != instID || v.Kind != kind || v.SelectedProjectID != projectID {
 					return
 				}
 				v.LoadingVersions = false
@@ -279,7 +282,12 @@ func (a *App) InstallCatalogVersion(projectID, title, versionID string) {
 	go func() {
 		res, err := a.Content.InstallFromCatalog(context.Background(), instID, kind, world, projectID, versionID)
 		a.post(func() {
+			stillActive := false
 			a.updateContent(func(v *ContentState) {
+				if v.InstanceID != instID || v.Kind != kind {
+					return
+				}
+				stillActive = true
 				v.Installing = ""
 				if err != nil {
 					v.Error = err.Error()
@@ -287,7 +295,7 @@ func (a *App) InstallCatalogVersion(projectID, title, versionID string) {
 				}
 				v.Status = formatInstallSummary(title, res)
 			})
-			if err == nil {
+			if err == nil && stillActive {
 				a.LoadContent(kind)
 			}
 		})
@@ -322,7 +330,12 @@ func (a *App) InstallShaderEngine(engine content.ShaderEngine) {
 	go func() {
 		res, err := a.Content.InstallShaderStack(context.Background(), instID, engine)
 		a.post(func() {
+			stillActive := false
 			a.updateContent(func(v *ContentState) {
+				if v.InstanceID != instID || v.Kind != kind {
+					return
+				}
+				stillActive = true
 				v.Installing = ""
 				if err != nil {
 					v.Error = err.Error()
@@ -330,7 +343,7 @@ func (a *App) InstallShaderEngine(engine content.ShaderEngine) {
 				}
 				v.Status = formatInstallSummary(label, res)
 			})
-			if err == nil {
+			if err == nil && stillActive {
 				a.LoadContent(kind)
 			}
 		})
@@ -354,7 +367,12 @@ func (a *App) ImportLocalContentFile(path string) {
 	go func() {
 		item, err := a.Content.ImportLocalFile(instID, kind, world, path)
 		a.post(func() {
+			stillActive := false
 			a.updateContent(func(v *ContentState) {
+				if v.InstanceID != instID || v.Kind != kind {
+					return
+				}
+				stillActive = true
 				v.Installing = ""
 				if err != nil {
 					v.Error = err.Error()
@@ -362,7 +380,7 @@ func (a *App) ImportLocalContentFile(path string) {
 				}
 				v.Status = "Imported " + item.FileName
 			})
-			if err == nil {
+			if err == nil && stillActive {
 				a.LoadContent(kind)
 			}
 		})
@@ -384,7 +402,12 @@ func (a *App) ImportOptiFineJar(path string) {
 	go func() {
 		profile, err := a.Content.InstallOptiFineJar(instID, path)
 		a.post(func() {
+			stillActive := false
 			a.updateContent(func(v *ContentState) {
+				if v.InstanceID != instID || v.Kind != kind {
+					return
+				}
+				stillActive = true
 				v.Installing = ""
 				if err != nil {
 					v.Error = err.Error()
@@ -393,7 +416,7 @@ func (a *App) ImportOptiFineJar(path string) {
 				v.OptiFine = profile
 				v.Status = "OptiFine " + profile.Version + " installed (" + profile.Mode + ")"
 			})
-			if err == nil {
+			if err == nil && stillActive {
 				a.LoadContent(kind)
 			}
 		})
@@ -410,7 +433,12 @@ func (a *App) RemoveOptiFine() {
 	go func() {
 		err := a.Content.RemoveOptiFine(instID)
 		a.post(func() {
+			stillActive := false
 			a.updateContent(func(v *ContentState) {
+				if v.InstanceID != instID || v.Kind != kind {
+					return
+				}
+				stillActive = true
 				if err != nil {
 					v.Error = err.Error()
 					return
@@ -418,7 +446,7 @@ func (a *App) RemoveOptiFine() {
 				v.OptiFine = nil
 				v.Status = "OptiFine removed"
 			})
-			if err == nil {
+			if err == nil && stillActive {
 				a.LoadContent(kind)
 			}
 		})
@@ -437,8 +465,17 @@ func (a *App) ToggleContentItem(fileName string, enable bool) {
 	go func() {
 		_, err := a.Content.ToggleContent(instID, kind, world, fileName, enable)
 		a.post(func() {
+			cur := a.ContentState.Peek()
+			if cur.InstanceID != instID || cur.Kind != kind {
+				return
+			}
 			if err != nil {
-				a.updateContent(func(v *ContentState) { v.Error = err.Error() })
+				a.updateContent(func(v *ContentState) {
+					if v.InstanceID != instID || v.Kind != kind {
+						return
+					}
+					v.Error = err.Error()
+				})
 				return
 			}
 			a.LoadContent(kind)
@@ -458,8 +495,17 @@ func (a *App) DeleteContentItem(fileName string) {
 	go func() {
 		err := a.Content.DeleteContent(instID, kind, world, fileName)
 		a.post(func() {
+			cur := a.ContentState.Peek()
+			if cur.InstanceID != instID || cur.Kind != kind {
+				return
+			}
 			if err != nil {
-				a.updateContent(func(v *ContentState) { v.Error = err.Error() })
+				a.updateContent(func(v *ContentState) {
+					if v.InstanceID != instID || v.Kind != kind {
+						return
+					}
+					v.Error = err.Error()
+				})
 				return
 			}
 			a.LoadContent(kind)
