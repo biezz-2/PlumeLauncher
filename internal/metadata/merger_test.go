@@ -194,3 +194,41 @@ func TestMergeVersionsFillsMainClass(t *testing.T) {
 		t.Errorf("MainClass = %q, want %q", result.MainClass, "net.minecraft.client.main.Main")
 	}
 }
+
+func TestMergeVersionsChildOverridesParentLibraryVersion(t *testing.T) {
+	child := &metadata.VersionDetail{
+		ID: "1.21.11-forge-61.2.6",
+		Libraries: []metadata.Library{
+			{Name: "com.google.guava:guava:33.5.0-jre"},
+			{Name: "org.ow2.asm:asm:9.10.1"},
+			{Name: "org.ow2.asm:asm:9.10.1"}, // duplicate inside child
+			{Name: "net.minecraftforge:forge:1.21.11-61.2.6:universal"},
+			{Name: "net.minecraftforge:forge:1.21.11-61.2.6:client"},
+		},
+	}
+	parent := &metadata.VersionDetail{
+		ID: "1.21.11",
+		Libraries: []metadata.Library{
+			{Name: "com.google.guava:guava:33.3.1-jre"},
+			{Name: "org.ow2.asm:asm:9.6"},
+			{Name: "net.sf.jopt-simple:jopt-simple:5.0.4"},
+		},
+	}
+
+	result := metadata.MergeVersions(child, parent)
+	want := []string{
+		"com.google.guava:guava:33.5.0-jre",
+		"org.ow2.asm:asm:9.10.1",
+		"net.minecraftforge:forge:1.21.11-61.2.6:universal",
+		"net.minecraftforge:forge:1.21.11-61.2.6:client",
+		"net.sf.jopt-simple:jopt-simple:5.0.4",
+	}
+	if len(result.Libraries) != len(want) {
+		t.Fatalf("Libraries len = %d, want %d: %#v", len(result.Libraries), len(want), result.Libraries)
+	}
+	for i, name := range want {
+		if result.Libraries[i].Name != name {
+			t.Errorf("Libraries[%d] = %q, want %q", i, result.Libraries[i].Name, name)
+		}
+	}
+}

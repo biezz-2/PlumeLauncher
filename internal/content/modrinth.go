@@ -22,7 +22,7 @@ import (
 
 const (
 	defaultModrinthBaseURL = "https://api.modrinth.com/v2"
-	defaultUserAgent       = "PlumeLauncher/1.3.1 (https://github.com/biezz-2/PlumeLauncher)"
+	defaultUserAgent       = "PlumeLauncher/1.3.2 (https://github.com/biezz-2/PlumeLauncher)"
 )
 
 // ModrinthClient talks to Modrinth API v2 for browsing and downloading
