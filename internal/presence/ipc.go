@@ -67,7 +67,7 @@ type envelope struct {
 
 // responseData carries the server reply inside a frame payload.
 type responseData struct {
-	Evt    string          `json:"evt"`
-	Data   json.RawMessage `json:"data"`
-	Message string         `json:"message"`
+	Evt     string          `json:"evt"`
+	Data    json.RawMessage `json:"data"`
+	Message string          `json:"message"`
 }

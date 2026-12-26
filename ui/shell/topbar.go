@@ -16,6 +16,8 @@ var (
 	topBar     = s.Of(s.Width(s.Fill), s.Height(60), s.Padding(8, 20), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Background(theme.Sidebar))
 	brandRow   = s.Of(s.Gap(12), s.Align(s.Center))
 	brandText  = s.Of(s.FontSize(16), s.FontWeight(s.Bold))
+	navGroup   = s.Of(s.Gap(4), s.Padding(3), s.Radius(10), s.Background(theme.MetaStrip), s.Align(s.Center))
+	navBtn     = s.Of(s.Height(32), s.Padding(4, 12), s.Radius(8), s.FontSize(13), s.FontWeight(s.Bold))
 	actionRow  = s.Of(s.Gap(8), s.Align(s.Center))
 	topIconBtn = s.Of(s.Width(40), s.Height(40))
 	accLayout  = s.Of(s.Height(44), s.Padding(4, 12), s.Radius(10), s.Gap(10))
@@ -27,9 +29,37 @@ var (
 // the actions inert (dialogs arrive in later phases).
 func TopBar(a *appmodel.App) {
 	ui.Row().Style(topBar).Children(func() {
-		ui.Row().Style(brandRow).Children(func() {
-			ui.Image(assets.PlumeMark()).Style(s.Width(30), s.Height(30), s.Radius(8))
-			ui.Text("Plume Launcher").Style(brandText)
+		ui.Row().Style(s.Gap(18), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(brandRow).Children(func() {
+				ui.Image(assets.PlumeMark()).Style(s.Width(30), s.Height(30), s.Radius(8))
+				ui.Text("Plume Launcher").Style(brandText)
+			})
+			ui.Row().Style(navGroup).Children(func() {
+				primitives.SegmentContent("Instances", func() bool { return a.ActiveSection.Get() != "servers" }, func() {
+					a.ActiveSection.Set("instances")
+				}, func() {
+					ui.Text("Instances").Style(s.FontSize(13), s.FontWeight(s.Bold))
+				}).Style(navBtn, s.Dynamic(func() s.Attr {
+					if a.ActiveSection.Get() != "servers" {
+						return s.Background(theme.Strip)
+					}
+					return s.Background(s.Transparent)
+				}))
+				primitives.SegmentContent("Servers", func() bool { return a.ActiveSection.Get() == "servers" }, func() {
+					a.ActiveSection.Set("servers")
+					a.RefreshServers()
+				}, func() {
+					ui.Text("Servers").Style(s.FontSize(13), s.FontWeight(s.Bold))
+					ui.Show(func() bool { return a.RunningServersCount() > 0 }, func() {
+						ui.Textf("%d", ui.NewMemoFunc(func() int { return a.RunningServersCount() }, func(x, y int) bool { return x == y })).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.Success))
+					})
+				}).Style(navBtn, s.Dynamic(func() s.Attr {
+					if a.ActiveSection.Get() == "servers" {
+						return s.Background(theme.Strip)
+					}
+					return s.Background(s.Transparent)
+				}))
+			})
 		})
 		ui.Row().Style(actionRow).Children(func() {
 			accButton(a)

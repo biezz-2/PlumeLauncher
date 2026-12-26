@@ -7,6 +7,7 @@ import (
 
 	"plumelauncher/internal/downloader"
 	"plumelauncher/internal/instances"
+	"plumelauncher/internal/java"
 	"plumelauncher/internal/metadata"
 	"plumelauncher/internal/security"
 )
@@ -123,6 +124,16 @@ func (s *HomeService) InstallInstance(id string) error {
 	}
 	if err := transitionInstanceState(s.Events, s.Instances, id, instances.StateVerifying, op.ID); err != nil {
 		return err
+	}
+	if inst.Loader == instances.LoaderForge || inst.Loader == instances.LoaderNeoForge {
+		if procErr := s.runLoaderProcessors(op.CancelContext, inst); procErr != nil {
+			if errors.Is(procErr, context.Canceled) {
+				return s.cancelInstall(id, op, inst.State)
+			}
+			emit(s.Events, EventDownloadProgress, DownloadProgressEvent{OperationID: op.ID, InstanceID: id, Status: "failed", Error: procErr.Error()})
+			_ = transitionInstanceState(s.Events, s.Instances, id, instances.StateFailed, op.ID)
+			return NewIntegrityError("Unable to run loader installer processors: " + procErr.Error())
+		}
 	}
 	if err := transitionInstanceState(s.Events, s.Instances, id, instances.StateReady, op.ID); err != nil {
 		return err
@@ -265,4 +276,21 @@ func (s *HomeService) CancelInstance(id string) error {
 	}
 	s.Registry.Cancel(id)
 	return nil
+}
+
+func (s *HomeService) runLoaderProcessors(ctx context.Context, inst *instances.Instance) error {
+	defaults, err := instances.LoadConfig(s.DataRoot)
+	if err != nil {
+		defaults = s.Defaults
+	}
+	settings := instances.EffectiveSettings(*inst, defaults)
+	javaPath := settings.JavaPath
+	if javaPath == "" {
+		if found, scanErr := launchJavaCandidates(s.DataRoot, s.Defaults); scanErr == nil {
+			if sel, selErr := java.SelectJava(found, inst.MCVersion); selErr == nil {
+				javaPath = sel.Path
+			}
+		}
+	}
+	return metadata.NewClient(s.DataRoot).RunClientProcessors(ctx, string(inst.Loader), inst.MCVersion, inst.LoaderVersion, javaPath)
 }

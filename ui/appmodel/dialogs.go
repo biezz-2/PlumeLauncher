@@ -5,11 +5,21 @@ import (
 	"slices"
 	"strings"
 
+	"plumelauncher/internal/content"
 	"plumelauncher/internal/instances"
 	"plumelauncher/internal/java"
 	"plumelauncher/internal/services"
 
 	"github.com/egoist/mygo/ui"
+)
+
+// Detail sheet tab indices. Settings stays 0 (default).
+const (
+	DetailTabSettings      = 0
+	DetailTabMods          = 1
+	DetailTabShaders       = 2
+	DetailTabResourcePacks = 3
+	DetailTabDatapacks     = 4
 )
 
 // CreateState is the Create instance dialog state (Fase 6).
@@ -28,9 +38,10 @@ type CreateState struct {
 }
 
 // DetailState is the instance detail sheet state (Fase 6): draft and
-// saved settings, rename draft, icon state.
+// saved settings, rename draft, icon state, and active studio tab.
 type DetailState struct {
 	Open         bool
+	Tab          int
 	ID           string
 	Name         string
 	RenameDraft  string
@@ -97,7 +108,7 @@ func (a *App) InitDialogs() {
 			x.Error == y.Error && x.Creating == y.Creating && slices.Equal(x.Versions, y.Versions) && slices.Equal(x.LoaderVersions, y.LoaderVersions)
 	})
 	a.Detail = ui.NewSignalFunc(DetailState{}, func(x, y DetailState) bool {
-		return x.Open == y.Open && x.ID == y.ID && x.Name == y.Name && x.RenameDraft == y.RenameDraft &&
+		return x.Open == y.Open && x.Tab == y.Tab && x.ID == y.ID && x.Name == y.Name && x.RenameDraft == y.RenameDraft &&
 			x.MCVersion == y.MCVersion && x.Loader == y.Loader && x.State == y.State &&
 			x.Draft == y.Draft && x.Saved == y.Saved && x.Error == y.Error && x.Busy == y.Busy &&
 			x.IconBusy == y.IconBusy && x.RenameError == y.RenameError && x.RenameBusy == y.RenameBusy &&
@@ -257,11 +268,12 @@ func (a *App) SubmitCreate() {
 // OpenDetail loads one instance into the detail sheet.
 func (a *App) OpenDetail(inst instances.Instance) {
 	d := DetailState{
-		Open: true, ID: inst.ID, Name: inst.Name, RenameDraft: inst.Name,
+		Open: true, Tab: DetailTabSettings, ID: inst.ID, Name: inst.Name, RenameDraft: inst.Name,
 		MCVersion: inst.MCVersion, Loader: string(inst.Loader), State: string(inst.State),
 		Draft: settingsToDraft(inst.Settings), Saved: settingsToDraft(inst.Settings),
 	}
 	a.Detail.Set(d)
+	a.ResetContentForInstance(inst.ID)
 	a.DetailOpen.Set(true)
 	a.ReloadIcon(inst.ID)
 	if a.System != nil {
@@ -279,6 +291,34 @@ func (a *App) OpenDetail(inst instances.Instance) {
 				})
 			})
 		}()
+	}
+}
+
+// SetDetailTab switches the active DetailSheet tab and loads content when
+// entering a content tab.
+func (a *App) SetDetailTab(tab int) {
+	a.Detail.Update(func(v DetailState) DetailState {
+		v.Tab = tab
+		return v
+	})
+	if kind, ok := ContentKindForTab(tab); ok {
+		a.LoadContent(kind)
+	}
+}
+
+// ContentKindForTab maps a DetailSheet tab index to its content kind.
+func ContentKindForTab(tab int) (content.ContentKind, bool) {
+	switch tab {
+	case DetailTabMods:
+		return content.KindMod, true
+	case DetailTabShaders:
+		return content.KindShader, true
+	case DetailTabResourcePacks:
+		return content.KindResourcePack, true
+	case DetailTabDatapacks:
+		return content.KindDatapack, true
+	default:
+		return "", false
 	}
 }
 

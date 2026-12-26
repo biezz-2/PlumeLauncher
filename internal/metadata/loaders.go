@@ -91,6 +91,12 @@ func (c *Client) LoaderVersions(ctx context.Context, loader, gameVersion string)
 		endpoint = fabricLoaderURL
 	case "quilt":
 		endpoint = quiltLoaderURL
+	case "legacyfabric":
+		endpoint = legacyFabricLoaderURL
+	case "forge":
+		return c.forgeLoaderVersions(ctx, gameVersion)
+	case "neoforge":
+		return c.neoForgeLoaderVersions(ctx, gameVersion)
 	default:
 		return nil, fmt.Errorf("unsupported loader %q", loader)
 	}
@@ -122,6 +128,12 @@ func (c *Client) SupportedLoaderVersions(ctx context.Context, loader string) ([]
 		return c.loaderGameVersions(ctx, loader, fabricGameURL)
 	case "quilt":
 		return c.loaderGameVersions(ctx, loader, quiltGameURL)
+	case "legacyfabric":
+		return c.loaderGameVersions(ctx, loader, legacyFabricGameURL)
+	case "forge":
+		return c.forgeSupportedGameVersions(ctx)
+	case "neoforge":
+		return c.neoForgeSupportedGameVersions(ctx)
 	default:
 		return nil, fmt.Errorf("unsupported loader %q", loader)
 	}
@@ -304,6 +316,15 @@ func (c *Client) SupportsLoaderVersion(ctx context.Context, loader, gameVersion 
 		return err == nil, err
 	case "quilt":
 		_, err := c.loaderMetadata(ctx, loader, gameVersion, quiltLoaderURL)
+		return err == nil, err
+	case "legacyfabric":
+		_, err := c.loaderMetadata(ctx, loader, gameVersion, legacyFabricLoaderURL)
+		return err == nil, err
+	case "forge":
+		_, err := c.forgeLoaderVersions(ctx, gameVersion)
+		return err == nil, err
+	case "neoforge":
+		_, err := c.neoForgeLoaderVersions(ctx, gameVersion)
 		return err == nil, err
 	default:
 		return false, fmt.Errorf("unsupported loader %q", loader)

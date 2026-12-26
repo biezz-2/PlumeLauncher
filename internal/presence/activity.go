@@ -4,11 +4,11 @@ package presence
 // user-gated fields are populated (POST-004 boundaries: no OAuth, no
 // runtime image upload, no party/join/voice).
 type Activity struct {
-	PID        int       `json:"-"`
-	Details    string    `json:"details,omitempty"`
-	State      string    `json:"state,omitempty"`
+	PID        int         `json:"-"`
+	Details    string      `json:"details,omitempty"`
+	State      string      `json:"state,omitempty"`
 	Timestamps *Timestamps `json:"timestamps,omitempty"`
-	Assets     *Assets   `json:"assets,omitempty"`
+	Assets     *Assets     `json:"assets,omitempty"`
 }
 
 // Timestamps carries the elapsed-time clock.

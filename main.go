@@ -100,6 +100,7 @@ func main() {
 	instanceManager := instances.NewManager(config.DataRoot, defaults)
 	launchService := &services.LaunchService{DataRoot: config.DataRoot, Registry: registry, Instances: instanceManager, Logger: logger, Presence: presenceClient}
 	instanceService := &services.InstanceService{DataRoot: config.DataRoot, Manager: instanceManager}
+	contentService := services.NewContentService(config.DataRoot, instanceManager)
 	javaDL := runtimes.NewJavaDownloader(config.DataRoot)
 	runtimeM := runtimes.NewRuntimeManager(config.DataRoot)
 
@@ -115,7 +116,11 @@ func main() {
 		Accounts:  accountService,
 		Logger:    logger,
 	}
+	serverSvc := services.NewServerService(config.DataRoot, defaults, logger)
+	contentService.SetServerManager(serverSvc.Manager)
+	a.ServerSvc = serverSvc
 	a.Instances = instanceManager
+	a.Content = contentService
 	if list, err := a.Home.ListInstances(); err == nil {
 		a.SetInstances(list)
 	}
@@ -132,6 +137,10 @@ func main() {
 	})
 	launchService.Events = sink
 	a.Home.Events = sink
+	serverSvc.Events = sink
+	if srvList, err := serverSvc.ListServers(); err == nil {
+		a.SetServers(srvList)
+	}
 	systemSvc := &services.SystemService{
 		DataRoot: config.DataRoot,
 		Defaults: defaults,
@@ -192,7 +201,7 @@ func main() {
 	askClose := ui.NewSignal(false)
 	allowClose := false
 
-	busy := func() bool { return launchService.HasRunning() || a.HasBusyWork() }
+	busy := func() bool { return launchService.HasRunning() || serverSvc.HasRunning() || a.HasBusyWork() }
 	// Quit paths (Cmd+Q, dock Quit, SIGTERM) fire OnBeforeQuit before any
 	// window close; intercept there. A window kept open by preventing its
 	// close also cancels the quit, so OnClose below guards without any
@@ -262,6 +271,7 @@ func main() {
 		log.Fatal(err)
 	}
 	launchService.KillAll()
+	serverSvc.StopAll()
 }
 
 // shouldAskBeforeClose reports whether a close or quit attempt must be
@@ -276,6 +286,9 @@ func shouldAskBeforeClose(allowClose, busy bool) bool {
 // that cannot be canceled.
 func stopAllWork(launch *services.LaunchService, a *appmodel.App) {
 	launch.KillAll()
+	if a.ServerSvc != nil {
+		a.ServerSvc.StopAll()
+	}
 	if a.Home != nil && a.Home.Registry != nil {
 		a.Home.Registry.CancelAll()
 	}

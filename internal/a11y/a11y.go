@@ -10,11 +10,11 @@ import (
 )
 
 var (
-	buttonPattern  = regexp.MustCompile(`<button\b[^>]*>`)
-	inputPattern   = regexp.MustCompile(`<input\b[^>]*>`)
-	selectPattern  = regexp.MustCompile(`<select\b[^>]*>`)
+	buttonPattern   = regexp.MustCompile(`<button\b[^>]*>`)
+	inputPattern    = regexp.MustCompile(`<input\b[^>]*>`)
+	selectPattern   = regexp.MustCompile(`<select\b[^>]*>`)
 	textareaPattern = regexp.MustCompile(`<textarea\b[^>]*>`)
-	imgPattern     = regexp.MustCompile(`<img\b[^>]*>`)
+	imgPattern      = regexp.MustCompile(`<img\b[^>]*>`)
 
 	ariaLabelPattern   = regexp.MustCompile(`aria-label=`)
 	ariaLabelByPattern = regexp.MustCompile(`aria-labelledby=`)

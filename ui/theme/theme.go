@@ -46,15 +46,23 @@ var (
 	BannerScrim = s.RGBA(23, 16, 22, 0.72)
 	BannerMatte = s.RGBA(23, 16, 22, 0.82)
 	// OnBanner is text and deep chip fills that sit on scene art.
-	OnBanner        = s.Hex("#FFF6EC")
-	BannerFabric    = s.Hex("#8A5A00")
-	BannerQuilt     = s.Hex("#5B21B6")
-	BannerVanilla   = s.Hex("#166534")
-	BannerInfo      = s.Hex("#075985")
-	BannerDanger    = s.Hex("#9F1239")
-	BannerNeutralBg = s.RGBA(23, 16, 22, 0.62)
-	// Quilt is the loader brand violet for the Quilt chip only.
-	Quilt = s.LightDark(s.Hex("#6D28D9"), s.Hex("#A78BFA"))
+	OnBanner           = s.Hex("#FFF6EC")
+	BannerFabric       = s.Hex("#8A5A00")
+	BannerQuilt        = s.Hex("#5B21B6")
+	BannerVanilla      = s.Hex("#166534")
+	BannerForge        = s.Hex("#1E3A5F")
+	BannerNeoForge     = s.Hex("#9A3412")
+	BannerLegacyFabric = s.Hex("#78532D")
+	BannerInfo         = s.Hex("#075985")
+	BannerDanger       = s.Hex("#9F1239")
+	BannerNeutralBg    = s.RGBA(23, 16, 22, 0.62)
+	// Loader and server engine brand tokens.
+	Quilt        = s.LightDark(s.Hex("#6D28D9"), s.Hex("#A78BFA"))
+	Forge        = s.LightDark(s.Hex("#1D4ED8"), s.Hex("#60A5FA"))
+	NeoForge     = s.LightDark(s.Hex("#C2410C"), s.Hex("#FB923C"))
+	LegacyFabric = s.LightDark(s.Hex("#92400E"), s.Hex("#D97706"))
+	Paper        = s.LightDark(s.Hex("#0369A1"), s.Hex("#38BDF8"))
+	Purpur       = s.LightDark(s.Hex("#7E22CE"), s.Hex("#C084FC"))
 )
 
 // ForSetting maps LauncherDefaults.Theme to a theme: light only when

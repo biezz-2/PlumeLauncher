@@ -48,6 +48,8 @@ func TestValidateArtifactURL(t *testing.T) {
 		"https://maven.fabricmc.net/example.jar",
 		"https://launchermeta.mojang.com/v1/packages/abc/1.8.json",
 		"https://launcher.mojang.com/v1/objects/abc/client.jar",
+		"https://api.modrinth.com/v2/search?query=iris",
+		"https://cdn.modrinth.com/data/YL57xq9U/versions/1/iris-mc1.21.1.jar",
 	} {
 		if err := ValidateArtifactURL(value); err != nil {
 			t.Errorf("ValidateArtifactURL(%q): %v", value, err)
@@ -58,6 +60,7 @@ func TestValidateArtifactURL(t *testing.T) {
 		"https://evil.example/client.jar",
 		"https://user:pass@libraries.minecraft.net/client.jar",
 		"https://evil.mojang.com/v1/packages/x",
+		"http://cdn.modrinth.com/data/evil.jar",
 	} {
 		if err := ValidateArtifactURL(value); err == nil {
 			t.Errorf("ValidateArtifactURL(%q) accepted untrusted URL", value)

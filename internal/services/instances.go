@@ -30,6 +30,12 @@ func (s *InstanceService) CreateInstance(name, mcVersion string, loader string) 
 		loaderType = instances.LoaderFabric
 	case "quilt":
 		loaderType = instances.LoaderQuilt
+	case "forge":
+		loaderType = instances.LoaderForge
+	case "neoforge":
+		loaderType = instances.LoaderNeoForge
+	case "legacyfabric":
+		loaderType = instances.LoaderLegacyFabric
 	default:
 		return nil, NewValidationError("Pick a valid loader.", "loader")
 	}
