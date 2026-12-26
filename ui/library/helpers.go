@@ -1,6 +1,7 @@
 package library
 
 import (
+	"plumelauncher/internal/content"
 	"plumelauncher/internal/instances"
 	"plumelauncher/ui/appmodel"
 
@@ -18,6 +19,36 @@ func mygoDialogOpen() ([]string, error) {
 	return mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Title:   "Pick instance icon",
 		Filters: []mygo.FileFilter{{Name: "Images", Extensions: []string{"png", "jpg", "jpeg"}}},
+	})
+}
+
+func mygoDialogOpenContent(kind content.ContentKind) ([]string, error) {
+	title := "Import content file"
+	filter := mygo.FileFilter{Name: "Archives", Extensions: []string{"zip"}}
+	switch kind {
+	case content.KindMod:
+		title = "Import Mod (.jar)"
+		filter = mygo.FileFilter{Name: "Minecraft Mods", Extensions: []string{"jar"}}
+	case content.KindShader:
+		title = "Import Shader Pack (.zip)"
+		filter = mygo.FileFilter{Name: "Shader Packs", Extensions: []string{"zip"}}
+	case content.KindResourcePack:
+		title = "Import Resource Pack (.zip)"
+		filter = mygo.FileFilter{Name: "Resource Packs", Extensions: []string{"zip"}}
+	case content.KindDatapack:
+		title = "Import Datapack (.zip)"
+		filter = mygo.FileFilter{Name: "Datapacks", Extensions: []string{"zip"}}
+	}
+	return mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Title:   title,
+		Filters: []mygo.FileFilter{filter},
+	})
+}
+
+func mygoDialogOpenOptiFine() ([]string, error) {
+	return mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Title:   "Import OptiFine JAR",
+		Filters: []mygo.FileFilter{{Name: "OptiFine JAR", Extensions: []string{"jar"}}},
 	})
 }
 

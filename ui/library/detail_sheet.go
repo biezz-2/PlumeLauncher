@@ -78,23 +78,29 @@ func DetailSheet(a *appmodel.App) {
 		panel.Style(studioPanel, primitives.PanelAnimate, primitives.PanelEnter, primitives.PanelExit)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			detailBanner(a)
+			detailTabs(a)
 			ui.ScrollView().Style(studioBody).Children(func() {
-				ui.Column().Style(s.Gap(18)).Children(func() {
-					identitySection(a)
-					ui.Row().Style(s.Width(s.Fill), s.Gap(20), s.Align(s.Start)).Children(func() {
-						ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-							ui.Column().Style(s.Gap(16)).Children(func() {
-								memorySection(a)
-								launchJavaSection(a)
+				ui.Show(func() bool { return a.Detail.Get().Tab == appmodel.DetailTabSettings }, func() {
+					ui.Column().Style(s.Gap(18)).Children(func() {
+						identitySection(a)
+						ui.Row().Style(s.Width(s.Fill), s.Gap(20), s.Align(s.Start)).Children(func() {
+							ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+								ui.Column().Style(s.Gap(16)).Children(func() {
+									memorySection(a)
+									launchJavaSection(a)
+								})
+							})
+							ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+								displayLaunchSection(a)
 							})
 						})
-						ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-							displayLaunchSection(a)
+						ui.Show(func() bool { return a.Detail.Get().Error != "" }, func() {
+							ui.Text(func() string { return a.Detail.Get().Error }).Style(errText)
 						})
 					})
-					ui.Show(func() bool { return a.Detail.Get().Error != "" }, func() {
-						ui.Text(func() string { return a.Detail.Get().Error }).Style(errText)
-					})
+				})
+				ui.Show(func() bool { return a.Detail.Get().Tab != appmodel.DetailTabSettings }, func() {
+					contentTabBody(a)
 				})
 			})
 			detailFoot(a)

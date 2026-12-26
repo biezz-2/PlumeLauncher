@@ -100,6 +100,7 @@ func main() {
 	instanceManager := instances.NewManager(config.DataRoot, defaults)
 	launchService := &services.LaunchService{DataRoot: config.DataRoot, Registry: registry, Instances: instanceManager, Logger: logger, Presence: presenceClient}
 	instanceService := &services.InstanceService{DataRoot: config.DataRoot, Manager: instanceManager}
+	contentService := services.NewContentService(config.DataRoot, instanceManager)
 	javaDL := runtimes.NewJavaDownloader(config.DataRoot)
 	runtimeM := runtimes.NewRuntimeManager(config.DataRoot)
 
@@ -116,6 +117,7 @@ func main() {
 		Logger:    logger,
 	}
 	a.Instances = instanceManager
+	a.Content = contentService
 	if list, err := a.Home.ListInstances(); err == nil {
 		a.SetInstances(list)
 	}
