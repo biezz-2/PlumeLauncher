@@ -2,17 +2,17 @@
   <img src="resources/icon.png" alt="Plume Launcher icon" width="96">
 </p>
 
-<h1 align="center">Plume Launcher</h1>
+<h1 align="center">Plume Launcher Advance</h1>
 
-<p align="center">A desktop Minecraft launcher for managing multiple instances in one place.</p>
+<p align="center">A desktop Minecraft launcher for managing multiple instances, Modrinth content, and local Minecraft servers in one place.</p>
 
 <p align="center">
-  <img src="https://shieldcn.dev/github/downloads/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FFB627" alt="Downloads">
-  <img src="https://shieldcn.dev/github/stars/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FF4D2E" alt="Stars">
-  <img src="https://shieldcn.dev/github/forks/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=C4A9B0" alt="Forks">
-  <img src="https://shieldcn.dev/github/ci/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&workflow=ci.yml" alt="CI status">
-  <img src="https://shieldcn.dev/github/release/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FF4D2E" alt="Latest release">
-  <img src="https://shieldcn.dev/github/license/Plume-MC/PlumeLauncher.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=C4A9B0" alt="License">
+  <img src="https://shieldcn.dev/github/downloads/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FFB627" alt="Downloads">
+  <img src="https://shieldcn.dev/github/stars/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FF4D2E" alt="Stars">
+  <img src="https://shieldcn.dev/github/forks/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=C4A9B0" alt="Forks">
+  <img src="https://shieldcn.dev/github/ci/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&workflow=ci.yml" alt="CI status">
+  <img src="https://shieldcn.dev/github/release/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=FF4D2E" alt="Latest release">
+  <img src="https://shieldcn.dev/github/license/biezz-2/PlumeLauncherAdvance.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=22171D&labelTextColor=FFF6EC&color=2E2128&valueColor=FFF6EC&logoColor=C4A9B0" alt="License">
 </p>
 
 <p align="center">
@@ -34,10 +34,11 @@
   <a href="#contributing"><img alt="Contributing" src="https://shieldcn.dev/badge/Contributing-FF4D2E.svg?mode=dark&radius=999&font=geist&height=26&fontSize=12&color=FF4D2E&valueColor=171016"></a>
 </p>
 
-Plume Launcher keeps each Minecraft setup isolated in its own instance, with its
-own version, loader, settings, and saves. Create an instance, install the files,
-then launch it from the library. The app is a native Go desktop application built
-with [MyGo](https://github.com/egoist/mygo); it has no WebView or browser runtime.
+Plume Launcher Advance keeps each Minecraft setup isolated in its own instance,
+with its own version, mod loader, content, settings, and saves — alongside
+built-in local Minecraft server hosting and a unified Modrinth browser. The app
+is a native Go desktop application built with
+[MyGo](https://github.com/egoist/mygo); it has no WebView or browser runtime.
 
 <p align="center">
   <picture>
@@ -53,12 +54,24 @@ with [MyGo](https://github.com/egoist/mygo); it has no WebView or browser runtim
 - Native Go UI rendered by [MyGo](https://github.com/egoist/mygo), with no webview or browser engine.
 - Solar Ember theme with light and dark palettes, Geist typography, borderless cards, scene backgrounds, and reduced-motion-aware transitions.
 
-### Instance library
+### Instance library & mod loaders
 
 - Continue Shelf home with a featured instance hero, scene art, 72 px instance rail, and a responsive card grid.
-- Create Vanilla, Fabric, or Quilt instances, then search, filter by loader, and sort by Recently played, newest, oldest, or name.
-- Cards show the Minecraft version, playtime, and last played time.
+- Create **Vanilla**, **Fabric**, **Quilt**, **Forge**, **NeoForge**, or **Legacy Fabric** instances, then search, filter by loader, and sort by Recently played, newest, oldest, or name.
+- Cards show the Minecraft version, loader, playtime, and last played time.
 - Rename instances, upload a custom icon, edit per-instance settings such as RAM limits, Java path, window mode, and resolution, open the instance folder, or delete an instance with confirmation.
+
+### Content Manager & Unified Modrinth Browser
+
+- Per-instance Content Manager for **Mods**, **Shaderpacks**, **Resourcepacks**, and **Datapacks** (enable/disable, remove, and inspect installed files).
+- Unified **Modrinth Browser** for both client instances and local servers, featuring sort chips, **Installed** badges, and a **version picker** filtered to the instance or server's Minecraft version and loader.
+- Built-in **Shader & Optimization Engine** presets and helpers: **Iris + Sodium** (Fabric/Quilt), **Oculus + Embeddium** (Forge/NeoForge), **OptiFine Parity**, and direct **OptiFine JAR** installation.
+
+### Built-in Local Server Hosting
+
+- Create, configure, start, stop, and monitor local Minecraft servers directly inside the launcher.
+- Supports **Vanilla**, **Paper**, **Purpur**, **Fabric**, **Forge**, and **NeoForge** server engines.
+- Browse and install **Server Plugins & Mods** (Paper, Purpur, Fabric, Forge, NeoForge) directly from Modrinth using the unified server Modrinth browser.
 
 ### Download and repair
 
@@ -110,7 +123,7 @@ with [MyGo](https://github.com/egoist/mygo); it has no WebView or browser runtim
 - Settings has five tabs: General, Presence, Java, Data, and About.
 - General covers theme (dark or light), renderer (auto, CPU, or GPU; applies after restart), reduced motion (follow system, reduced, or full; saved in `motion.json`), close action, default window mode, GPU preference, resolution, and memory. The RAM slider and 2/4/8 GB presets are capped to the installed RAM (up to 64 GB, with a 16 GB fallback).
 - Java covers runtimes, JDK downloads, default Java path, JVM arguments, and an optional wrapper command.
-- One data root holds accounts, instances, game files, settings, logs, versions, and assets. Each instance keeps its game files under `instances/<name>/.minecraft`.
+- One data root holds accounts, instances, servers, game files, settings, logs, versions, and assets. Each instance keeps its game files under `instances/<name>/.minecraft`.
 - Change the data root with `PLUME_DATA_ROOT` or from settings; the choice is stored in `bootstrap.json` and applied on restart. Open the data root, game files, or log folder from settings.
 
 ### First-run setup
@@ -132,7 +145,7 @@ Windows builds are portable executables and need no WebView2 runtime.
 ## Installation
 
 Download the package for your platform from the
-[Plume Launcher releases page](https://github.com/Plume-MC/PlumeLauncher/releases).
+[Plume Launcher Advance releases page](https://github.com/biezz-2/PlumeLauncherAdvance/releases).
 The file names below use `*` as a placeholder for the version.
 
 ### Linux
@@ -230,8 +243,8 @@ display work area (minimum 1280×720 where the display allows it).
 Clone the repository and download Go dependencies:
 
 ```bash
-git clone https://github.com/Plume-MC/PlumeLauncher.git
-cd PlumeLauncher
+git clone https://github.com/biezz-2/PlumeLauncherAdvance.git
+cd PlumeLauncherAdvance
 go mod download
 ```
 
@@ -301,9 +314,9 @@ pass `make check`.
 
 ## Disclaimer
 
-Plume Launcher is an independent project. It is not affiliated with, endorsed
-by, or connected to Mojang Studios or Microsoft.
+Plume Launcher Advance is an independent project. It is not affiliated with,
+endorsed by, or connected to Mojang Studios or Microsoft.
 
 ## License
 
-Plume Launcher is available under the [MIT License](LICENSE).
+Plume Launcher Advance is available under the [MIT License](LICENSE).
