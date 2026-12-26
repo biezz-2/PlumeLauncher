@@ -34,6 +34,8 @@ type App struct {
 	Store               *ui.Store[Model]
 	Home                *services.HomeService
 	Instances           *instances.Manager
+	Content             *services.ContentService
+	ContentState        *ui.Signal[ContentState]
 	Selected            *ui.Signal[string]
 	View                *ui.Signal[ViewState]
 	Query               *ui.Signal[string]
@@ -100,6 +102,7 @@ func NewApp() *App {
 	a.InitLibrary()
 	a.InitActivity()
 	a.InitDialogs()
+	a.InitContent()
 	a.InitSettings()
 	a.InitAccounts()
 	a.InitSkin()

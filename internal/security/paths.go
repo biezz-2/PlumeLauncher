@@ -31,6 +31,8 @@ var trustedArtifactHosts = map[string]struct{}{
 	"fill-data.papermc.io":             {},
 	"api.purpurmc.org":                 {},
 	"github.com":                       {},
+	"api.modrinth.com":                 {},
+	"cdn.modrinth.com":                 {},
 }
 
 // ValidateArtifactURL restricts downloads to the upstream artifact hosts.

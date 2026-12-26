@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"plumelauncher/internal/auth"
+	"plumelauncher/internal/content"
 	"plumelauncher/internal/instances"
 	"plumelauncher/internal/java"
 	"plumelauncher/internal/launch"
@@ -99,6 +100,9 @@ func (s *HomeService) LaunchInstance(id string) (err error) {
 	instanceDir, err := s.Instances.Dir(id)
 	if err != nil {
 		return NewNotFoundError("Unable to open the instance folder.")
+	}
+	if err := content.ApplyOptiFineOverlay(detail, s.DataRoot, instanceDir); err != nil {
+		return NewIntegrityError("Unable to prepare OptiFine launch files: " + err.Error())
 	}
 	nativesDir := filepath.Join(instanceDir, "natives")
 	if err := os.RemoveAll(nativesDir); err != nil {
