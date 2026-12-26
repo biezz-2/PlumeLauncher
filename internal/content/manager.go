@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	disabledSuffix       = ".disabled"
-	manifestFileName     = "content-manifest.json"
-	defaultOptiFineSlug  = "optifine"
+	disabledSuffix      = ".disabled"
+	manifestFileName    = "content-manifest.json"
+	defaultOptiFineSlug = "optifine"
 )
 
 type contentManifest struct {
@@ -452,7 +452,7 @@ func (m *Manager) InstallFromModrinth(ctx context.Context, instanceID string, ki
 
 	manifest := loadManifest(instanceDir)
 	var result InstallResult
-	for _, ver := range chain {
+	for idx, ver := range chain {
 		safeName := sanitizeFileName(ver.FileName)
 		destPath, rErr := security.ResolveUnderRoot(dir, safeName)
 		if rErr != nil {
@@ -463,6 +463,12 @@ func (m *Manager) InstallFromModrinth(ctx context.Context, instanceID string, ki
 			result.Skipped = append(result.Skipped, safeName)
 			continue
 		}
+		if idx > 0 {
+			if existing, ok := installedProjectFile(dir, kind, worldName, manifest, ver.ProjectID); ok {
+				result.Skipped = append(result.Skipped, existing)
+				continue
+			}
+		}
 
 		written, sha512Hex, dlErr := client.DownloadToFile(ctx, ver.DownloadURL, destPath, ver.SHA512, ver.SHA1)
 		if dlErr != nil {
@@ -472,6 +478,10 @@ func (m *Manager) InstallFromModrinth(ctx context.Context, instanceID string, ki
 		displayName := ver.Name
 		if displayName == "" {
 			displayName = humanizeFileName(safeName)
+		}
+		itemSlug := ""
+		if idx == 0 {
+			itemSlug = projectIDOrSlug
 		}
 		item := InstalledItem{
 			ID:            manifestKey(kind, worldName, safeName),
@@ -484,7 +494,7 @@ func (m *Manager) InstallFromModrinth(ctx context.Context, instanceID string, ki
 			ModifiedAt:    time.Now(),
 			Source:        "modrinth",
 			ProjectID:     ver.ProjectID,
-			Slug:          projectIDOrSlug,
+			Slug:          itemSlug,
 			VersionID:     ver.ID,
 			VersionNumber: ver.VersionNumber,
 			SHA512:        sha512Hex,
@@ -496,7 +506,7 @@ func (m *Manager) InstallFromModrinth(ctx context.Context, instanceID string, ki
 			DisplayName:   displayName,
 			Source:        "modrinth",
 			ProjectID:     ver.ProjectID,
-			Slug:          projectIDOrSlug,
+			Slug:          itemSlug,
 			VersionID:     ver.ID,
 			VersionNumber: ver.VersionNumber,
 			SHA512:        sha512Hex,
@@ -679,6 +689,28 @@ func manifestKey(kind ContentKind, worldName, baseFileName string) string {
 		return string(kind) + ":" + worldName + ":" + baseFileName
 	}
 	return string(kind) + ":" + baseFileName
+}
+
+func installedProjectFile(dir string, kind ContentKind, worldName string, manifest contentManifest, projectID string) (string, bool) {
+	if strings.TrimSpace(projectID) == "" {
+		return "", false
+	}
+	for _, entry := range manifest.Entries {
+		if entry.Kind != kind || entry.WorldName != worldName || entry.ProjectID != projectID || entry.FileName == "" {
+			continue
+		}
+		if p, err := security.ResolveUnderRoot(dir, entry.FileName); err == nil {
+			if _, statErr := os.Stat(p); statErr == nil {
+				return entry.FileName, true
+			}
+		}
+		if p, err := security.ResolveUnderRoot(dir, entry.FileName+disabledSuffix); err == nil {
+			if _, statErr := os.Stat(p); statErr == nil {
+				return entry.FileName + disabledSuffix, true
+			}
+		}
+	}
+	return "", false
 }
 
 func loadManifest(instanceDir string) contentManifest {
