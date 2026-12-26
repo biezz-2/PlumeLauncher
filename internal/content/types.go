@@ -6,15 +6,38 @@ import (
 	"time"
 )
 
-// ContentKind identifies a managed content category inside an instance.
+// ContentKind identifies a managed content category inside an instance or server.
 type ContentKind string
 
 const (
 	KindMod          ContentKind = "mod"
+	KindPlugin       ContentKind = "plugin"
 	KindShader       ContentKind = "shader"
 	KindResourcePack ContentKind = "resourcepack"
 	KindDatapack     ContentKind = "datapack"
 )
+
+// Modrinth search sort index values.
+const (
+	SortRelevance = "relevance"
+	SortDownloads = "downloads"
+	SortUpdated   = "updated"
+	SortNewest    = "newest"
+)
+
+// NormalizeSort validates a Modrinth sort index and falls back to relevance.
+func NormalizeSort(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case SortDownloads:
+		return SortDownloads
+	case SortUpdated:
+		return SortUpdated
+	case SortNewest:
+		return SortNewest
+	default:
+		return SortRelevance
+	}
+}
 
 // ShaderEngine identifies a 1-click shader & graphics engine stack.
 type ShaderEngine string
@@ -29,7 +52,7 @@ const (
 // ValidateKind checks whether kind is a supported content category.
 func ValidateKind(kind ContentKind) error {
 	switch kind {
-	case KindMod, KindShader, KindResourcePack, KindDatapack:
+	case KindMod, KindPlugin, KindShader, KindResourcePack, KindDatapack:
 		return nil
 	default:
 		return fmt.Errorf("unsupported content kind: %q", kind)
@@ -45,7 +68,18 @@ func NormalizeKind(raw string) (ContentKind, error) {
 	return k, nil
 }
 
-// InstalledItem describes one installed mod, shader, resource pack, or datapack.
+// SearchOptions configures a Modrinth catalog search query.
+type SearchOptions struct {
+	Query     string
+	Kind      ContentKind
+	MCVersion string
+	Loader    string
+	Sort      string
+	Limit     int
+	Offset    int
+}
+
+// InstalledItem describes one installed mod, plugin, shader, resource pack, or datapack.
 type InstalledItem struct {
 	ID            string      `json:"id"`
 	FileName      string      `json:"fileName"`
@@ -136,4 +170,11 @@ type InstanceContentSnapshot struct {
 	SelectedWorld string           `json:"selectedWorld,omitempty"`
 	OptiFine      *OptiFineProfile `json:"optiFine,omitempty"`
 	Conflicts     ConflictReport   `json:"conflicts"`
+}
+
+// ServerContentSnapshot is the complete view for server plugins or mods in the UI.
+type ServerContentSnapshot struct {
+	ServerID string          `json:"serverId"`
+	Kind     ContentKind     `json:"kind"`
+	Items    []InstalledItem `json:"items"`
 }

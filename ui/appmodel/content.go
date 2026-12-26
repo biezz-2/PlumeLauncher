@@ -12,26 +12,35 @@ import (
 
 // ContentState holds the active content manager tab state for DetailSheet.
 type ContentState struct {
-	InstanceID    string
-	Kind          content.ContentKind
-	Items         []content.InstalledItem
-	Worlds        []string
-	SelectedWorld string
-	OptiFine      *content.OptiFineProfile
-	Conflicts     content.ConflictReport
-	SearchQuery   string
-	SearchResults []content.CatalogItem
-	Searching     bool
-	Loading       bool
-	Installing    string
-	Status        string
-	Error         string
-	Revision      int
+	InstanceID           string
+	Kind                 content.ContentKind
+	Items                []content.InstalledItem
+	Worlds               []string
+	SelectedWorld        string
+	OptiFine             *content.OptiFineProfile
+	Conflicts            content.ConflictReport
+	SearchQuery          string
+	Sort                 string
+	SearchResults        []content.CatalogItem
+	SelectedProjectID    string
+	SelectedProjectTitle string
+	Versions             []content.CatalogVersion
+	LoadingVersions      bool
+	SelectedVersionID    string
+	Searching            bool
+	Loading              bool
+	Installing           string
+	Status               string
+	Error                string
+	Revision             int
 }
 
 // InitContent initializes the ContentState signal. Call from NewApp.
 func (a *App) InitContent() {
-	a.ContentState = ui.NewSignalFunc(ContentState{Kind: content.KindMod}, func(x, y ContentState) bool {
+	a.ContentState = ui.NewSignalFunc(ContentState{
+		Kind: content.KindMod,
+		Sort: content.SortRelevance,
+	}, func(x, y ContentState) bool {
 		return x.Revision == y.Revision
 	})
 }
@@ -55,7 +64,13 @@ func (a *App) ResetContentForInstance(instanceID string) {
 		v.OptiFine = nil
 		v.Conflicts = content.ConflictReport{}
 		v.SearchQuery = ""
+		v.Sort = content.SortRelevance
 		v.SearchResults = nil
+		v.SelectedProjectID = ""
+		v.SelectedProjectTitle = ""
+		v.Versions = nil
+		v.LoadingVersions = false
+		v.SelectedVersionID = ""
 		v.Searching = false
 		v.Loading = false
 		v.Installing = ""
@@ -76,6 +91,10 @@ func (a *App) LoadContent(kind content.ContentKind) {
 			v.InstanceID = instID
 			v.Kind = kind
 			v.SearchResults = nil
+			v.SelectedProjectID = ""
+			v.SelectedProjectTitle = ""
+			v.Versions = nil
+			v.SelectedVersionID = ""
 			v.Status = ""
 			v.Error = ""
 		})
@@ -126,6 +145,18 @@ func (a *App) SetContentSearchQuery(q string) {
 	})
 }
 
+// SetContentSort changes the Modrinth sort order and re-runs the search if results are visible.
+func (a *App) SetContentSort(sort string) {
+	norm := content.NormalizeSort(sort)
+	hadResults := len(a.ContentState.Peek().SearchResults) > 0 || strings.TrimSpace(a.ContentState.Peek().SearchQuery) != ""
+	a.updateContent(func(v *ContentState) {
+		v.Sort = norm
+	})
+	if hadResults {
+		a.SearchContentCatalog()
+	}
+}
+
 // SearchContentCatalog searches Modrinth for the current tab's content kind.
 func (a *App) SearchContentCatalog() {
 	if a.Content == nil {
@@ -135,6 +166,7 @@ func (a *App) SearchContentCatalog() {
 	instID := a.Detail.Peek().ID
 	kind := st.Kind
 	query := strings.TrimSpace(st.SearchQuery)
+	sort := content.NormalizeSort(st.Sort)
 	if instID == "" || kind == "" {
 		return
 	}
@@ -142,9 +174,13 @@ func (a *App) SearchContentCatalog() {
 		v.Searching = true
 		v.Error = ""
 		v.Status = ""
+		v.SelectedProjectID = ""
+		v.SelectedProjectTitle = ""
+		v.Versions = nil
+		v.SelectedVersionID = ""
 	})
 	go func() {
-		items, err := a.Content.SearchCatalog(context.Background(), instID, kind, query)
+		items, err := a.Content.SearchCatalogSorted(context.Background(), instID, kind, query, sort)
 		a.post(func() {
 			a.updateContent(func(v *ContentState) {
 				if v.InstanceID != instID || v.Kind != kind {
@@ -161,8 +197,70 @@ func (a *App) SearchContentCatalog() {
 	}()
 }
 
-// InstallCatalogItem downloads and installs a Modrinth catalog item.
+// LoadCatalogVersions loads compatible Modrinth versions for a catalog project so the user can pick one.
+func (a *App) LoadCatalogVersions(projectID, title string) {
+	if a.Content == nil || projectID == "" {
+		return
+	}
+	st := a.ContentState.Peek()
+	if st.SelectedProjectID == projectID && !st.LoadingVersions {
+		// Toggle closed
+		a.updateContent(func(v *ContentState) {
+			v.SelectedProjectID = ""
+			v.SelectedProjectTitle = ""
+			v.Versions = nil
+			v.SelectedVersionID = ""
+		})
+		return
+	}
+	instID := a.Detail.Peek().ID
+	kind := st.Kind
+	if instID == "" {
+		return
+	}
+	a.updateContent(func(v *ContentState) {
+		v.SelectedProjectID = projectID
+		v.SelectedProjectTitle = title
+		v.Versions = nil
+		v.SelectedVersionID = ""
+		v.LoadingVersions = true
+		v.Error = ""
+	})
+	go func() {
+		versions, err := a.Content.ListCatalogVersions(context.Background(), instID, kind, projectID)
+		a.post(func() {
+			a.updateContent(func(v *ContentState) {
+				if v.SelectedProjectID != projectID {
+					return
+				}
+				v.LoadingVersions = false
+				if err != nil {
+					v.Error = err.Error()
+					return
+				}
+				v.Versions = versions
+				if len(versions) > 0 {
+					v.SelectedVersionID = versions[0].ID
+				}
+			})
+		})
+	}()
+}
+
+// SelectCatalogVersion selects a specific version ID in the version picker.
+func (a *App) SelectCatalogVersion(versionID string) {
+	a.updateContent(func(v *ContentState) {
+		v.SelectedVersionID = versionID
+	})
+}
+
+// InstallCatalogItem downloads and installs the latest compatible Modrinth version for a project.
 func (a *App) InstallCatalogItem(projectID, title string) {
+	a.InstallCatalogVersion(projectID, title, "")
+}
+
+// InstallCatalogVersion downloads and installs a specific Modrinth version (or latest if versionID == "").
+func (a *App) InstallCatalogVersion(projectID, title, versionID string) {
 	if a.Content == nil {
 		return
 	}
@@ -179,7 +277,7 @@ func (a *App) InstallCatalogItem(projectID, title string) {
 		v.Status = ""
 	})
 	go func() {
-		res, err := a.Content.InstallFromCatalog(context.Background(), instID, kind, world, projectID, "")
+		res, err := a.Content.InstallFromCatalog(context.Background(), instID, kind, world, projectID, versionID)
 		a.post(func() {
 			a.updateContent(func(v *ContentState) {
 				v.Installing = ""

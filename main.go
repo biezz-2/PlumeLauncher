@@ -117,6 +117,7 @@ func main() {
 		Logger:    logger,
 	}
 	serverSvc := services.NewServerService(config.DataRoot, defaults, logger)
+	contentService.SetServerManager(serverSvc.Manager)
 	a.ServerSvc = serverSvc
 	a.Instances = instanceManager
 	a.Content = contentService

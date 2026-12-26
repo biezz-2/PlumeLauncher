@@ -14,6 +14,7 @@ import (
 
 	"plumelauncher/internal/instances"
 	"plumelauncher/internal/security"
+	"plumelauncher/internal/servers"
 )
 
 const (
@@ -44,6 +45,7 @@ type manifestEntry struct {
 type Manager struct {
 	DataRoot  string
 	Instances *instances.Manager
+	Servers   *servers.Manager
 	Modrinth  *ModrinthClient
 }
 
@@ -397,11 +399,32 @@ func (m *Manager) ImportLocal(instanceID string, kind ContentKind, worldName, so
 
 // Search queries Modrinth scoped to the instance's MCVersion and Loader.
 func (m *Manager) Search(ctx context.Context, instanceID string, kind ContentKind, query string, limit int) ([]CatalogItem, error) {
+	return m.SearchWithSort(ctx, instanceID, kind, query, SortRelevance, limit)
+}
+
+// SearchWithSort queries Modrinth scoped to the instance's MCVersion and Loader with explicit sort order.
+func (m *Manager) SearchWithSort(ctx context.Context, instanceID string, kind ContentKind, query, sort string, limit int) ([]CatalogItem, error) {
 	inst, err := m.Instances.Get(instanceID)
 	if err != nil {
 		return nil, err
 	}
-	return m.modrinth().Search(ctx, query, kind, inst.MCVersion, string(inst.Loader), limit)
+	return m.modrinth().SearchWithOptions(ctx, SearchOptions{
+		Query:     query,
+		Kind:      kind,
+		MCVersion: inst.MCVersion,
+		Loader:    string(inst.Loader),
+		Sort:      sort,
+		Limit:     limit,
+	})
+}
+
+// ListInstanceVersions fetches compatible Modrinth versions for an instance and project.
+func (m *Manager) ListInstanceVersions(ctx context.Context, instanceID string, kind ContentKind, projectIDOrSlug string) ([]CatalogVersion, error) {
+	inst, err := m.Instances.Get(instanceID)
+	if err != nil {
+		return nil, err
+	}
+	return m.modrinth().ProjectVersions(ctx, projectIDOrSlug, kind, inst.MCVersion, string(inst.Loader))
 }
 
 // InstallFromModrinth downloads and installs a Modrinth project (plus required
@@ -646,7 +669,7 @@ func DetectConflicts(mods []InstalledItem, optifine *OptiFineProfile) ConflictRe
 func isAllowedExtension(kind ContentKind, fileName string) bool {
 	ext := strings.ToLower(filepath.Ext(fileName))
 	switch kind {
-	case KindMod:
+	case KindMod, KindPlugin:
 		return ext == ".jar"
 	case KindShader, KindResourcePack, KindDatapack:
 		return ext == ".zip"

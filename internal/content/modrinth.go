@@ -24,7 +24,7 @@ const (
 )
 
 // ModrinthClient talks to Modrinth API v2 for browsing and downloading
-// mods, shaders, resource packs, and datapacks.
+// mods, plugins, shaders, resource packs, and datapacks.
 type ModrinthClient struct {
 	BaseURL            string
 	HTTPClient         *http.Client
@@ -83,6 +83,13 @@ func (c *ModrinthClient) getJSON(ctx context.Context, rawURL string, out any) er
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusTooManyRequests {
+		reset := strings.TrimSpace(resp.Header.Get("X-Ratelimit-Reset"))
+		if reset != "" {
+			return fmt.Errorf("modrinth API rate limit exceeded (retry after %ss)", reset)
+		}
+		return fmt.Errorf("modrinth API rate limit exceeded; please wait a moment and try again")
+	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return fmt.Errorf("modrinth API status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
@@ -107,35 +114,66 @@ type modrinthSearchHit struct {
 	Versions    []string `json:"versions"`
 }
 
+// BuildSearchFacets constructs Modrinth /v2/search facets for the target
+// content kind, Minecraft version, and loader/server engine.
+func BuildSearchFacets(kind ContentKind, mcVersion, loader string) [][]string {
+	facets := [][]string{
+		{"project_type:" + string(kind)},
+	}
+	if v := strings.TrimSpace(mcVersion); v != "" {
+		facets = append(facets, []string{"versions:" + v})
+	}
+	if kind == KindMod || kind == KindPlugin {
+		if loaders := modrinthLoadersFor(kind, loader); len(loaders) > 0 {
+			orGroup := make([]string, 0, len(loaders))
+			for _, l := range loaders {
+				orGroup = append(orGroup, "categories:"+l)
+			}
+			facets = append(facets, orGroup)
+		}
+	}
+	return facets
+}
+
 // Search queries Modrinth for content matching kind, Minecraft version, and loader.
 func (c *ModrinthClient) Search(ctx context.Context, query string, kind ContentKind, mcVersion, loader string, limit int) ([]CatalogItem, error) {
-	if err := ValidateKind(kind); err != nil {
+	return c.SearchWithOptions(ctx, SearchOptions{
+		Query:     query,
+		Kind:      kind,
+		MCVersion: mcVersion,
+		Loader:    loader,
+		Sort:      SortRelevance,
+		Limit:     limit,
+	})
+}
+
+// SearchWithOptions queries Modrinth /v2/search with explicit sorting, facets,
+// and pagination options.
+func (c *ModrinthClient) SearchWithOptions(ctx context.Context, opts SearchOptions) ([]CatalogItem, error) {
+	if err := ValidateKind(opts.Kind); err != nil {
 		return nil, err
 	}
+	limit := opts.Limit
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
 
-	facets := [][]string{
-		{"project_type:" + string(kind)},
-	}
-	if mcVersion != "" {
-		facets = append(facets, []string{"versions:" + mcVersion})
-	}
-	if kind == KindMod && loader != "" && loader != "vanilla" {
-		facets = append(facets, []string{"categories:" + strings.ToLower(loader)})
-	}
+	facets := BuildSearchFacets(opts.Kind, opts.MCVersion, opts.Loader)
 	facetsJSON, err := json.Marshal(facets)
 	if err != nil {
 		return nil, err
 	}
 
 	params := url.Values{}
-	if strings.TrimSpace(query) != "" {
-		params.Set("query", strings.TrimSpace(query))
+	if q := strings.TrimSpace(opts.Query); q != "" {
+		params.Set("query", q)
 	}
 	params.Set("facets", string(facetsJSON))
+	params.Set("index", NormalizeSort(opts.Sort))
 	params.Set("limit", fmt.Sprintf("%d", limit))
+	if opts.Offset > 0 {
+		params.Set("offset", fmt.Sprintf("%d", opts.Offset))
+	}
 
 	rawURL := c.baseURL() + "/search?" + params.Encode()
 	var resp modrinthSearchResponse
@@ -153,7 +191,7 @@ func (c *ModrinthClient) Search(ctx context.Context, query string, kind ContentK
 			Author:       h.Author,
 			Downloads:    h.Downloads,
 			IconURL:      h.IconURL,
-			Kind:         kind,
+			Kind:         opts.Kind,
 			Loaders:      h.Categories,
 			GameVersions: h.Versions,
 		})
@@ -278,17 +316,31 @@ func convertModrinthVersion(v modrinthVersion) (CatalogVersion, bool) {
 }
 
 func modrinthLoadersFor(kind ContentKind, loader string) []string {
+	l := strings.ToLower(strings.TrimSpace(loader))
 	switch kind {
 	case KindMod:
-		l := strings.ToLower(strings.TrimSpace(loader))
-		if l == "" || l == "vanilla" {
+		switch l {
+		case "", "vanilla":
 			return nil
-		}
-		if l == "quilt" {
+		case "quilt":
 			// Quilt can load both Quilt and Fabric mods.
 			return []string{"quilt", "fabric"}
+		case "legacyfabric", "legacy-fabric":
+			return []string{"legacy-fabric", "fabric"}
+		default:
+			return []string{l}
 		}
-		return []string{l}
+	case KindPlugin:
+		switch l {
+		case "", "vanilla":
+			return nil
+		case "purpur":
+			return []string{"purpur", "paper", "spigot", "bukkit"}
+		case "paper":
+			return []string{"paper", "spigot", "bukkit"}
+		default:
+			return []string{l}
+		}
 	case KindShader:
 		return []string{"iris", "optifine", "oculus"}
 	default:
@@ -300,7 +352,7 @@ func modrinthLoadersFor(kind ContentKind, loader string) []string {
 // resolved recursively (up to depth 3) without duplicates.
 func (c *ModrinthClient) ResolveDependencies(ctx context.Context, root CatalogVersion, kind ContentKind, mcVersion, loader string) ([]CatalogVersion, error) {
 	result := []CatalogVersion{root}
-	if kind != KindMod {
+	if kind != KindMod && kind != KindPlugin {
 		return result, nil
 	}
 

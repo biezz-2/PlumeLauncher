@@ -86,6 +86,8 @@ type App struct {
 	ServerEditOpen      *ui.Signal[bool]
 	ServerDelete        *ui.Signal[ServerDeleteState]
 	ServerDeleteOpen    *ui.Signal[bool]
+	ServerModrinth      *ui.Signal[ServerModrinthState]
+	ServerModrinthOpen  *ui.Signal[bool]
 }
 
 // NewApp builds the model empty; callers fill it from services.

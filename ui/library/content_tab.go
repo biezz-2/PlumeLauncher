@@ -220,38 +220,118 @@ func modrinthSearchSection(a *appmodel.App) {
 				return a.ContentState.Get().Searching
 			}).OnClick(func() { a.SearchContentCatalog() })
 		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Text("Sort:").Style(contentSubText)
+			for _, sc := range []struct{ id, label string }{
+				{content.SortRelevance, "Relevance"},
+				{content.SortDownloads, "Downloads"},
+				{content.SortUpdated, "Updated"},
+				{content.SortNewest, "Newest"},
+			} {
+				id, label := sc.id, sc.label
+				primitives.ToggleChip(label, func() bool {
+					return a.ContentState.Get().Sort == id
+				}, func() {
+					a.SetContentSort(id)
+				}).Style(chipPreset)
+			}
+		})
 		ui.DynamicOn(func() string {
 			st := a.ContentState.Get()
 			return fmt.Sprintf("catalog:%d", st.Revision)
 		}, func(string) {
-			results := a.ContentState.Peek().SearchResults
+			st := a.ContentState.Peek()
+			results := st.SearchResults
 			if len(results) == 0 {
 				return
 			}
+			installedByProject := map[string]bool{}
+			for _, it := range st.Items {
+				if it.ProjectID != "" {
+					installedByProject[it.ProjectID] = true
+				}
+				if it.Slug != "" {
+					installedByProject[strings.ToLower(it.Slug)] = true
+				}
+			}
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 				for _, hit := range results {
-					projectID, title, author, desc, downloads := hit.ProjectID, hit.Title, hit.Author, hit.Description, hit.Downloads
-					ui.Row().Style(contentRowCard).Children(func() {
-						ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-							ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-								ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.MaxLines(1))
-								if author != "" {
-									ui.Text("by "+author).Style(contentSubText)
+					projectID, slug, title, author, desc, downloads := hit.ProjectID, hit.Slug, hit.Title, hit.Author, hit.Description, hit.Downloads
+					isInstalled := installedByProject[projectID] || installedByProject[strings.ToLower(slug)]
+					isExpanded := st.SelectedProjectID == projectID
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						ui.Row().Style(contentRowCard).Children(func() {
+							ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+								ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+									ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.MaxLines(1))
+									if author != "" {
+										ui.Text("by "+author).Style(contentSubText)
+									}
+									primitives.Badge(formatDownloads(downloads), primitives.BadgeNeutral)
+									if isInstalled {
+										primitives.Badge("Installed", primitives.BadgeSuccess)
+									}
+								})
+								if desc != "" {
+									ui.Text(desc).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 								}
-								primitives.Badge(formatDownloads(downloads), primitives.BadgeNeutral)
 							})
-							if desc != "" {
-								ui.Text(desc).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+							verLabel := "Versions"
+							if isExpanded {
+								verLabel = "Hide"
 							}
+							primitives.ButtonContent(verLabel+" "+title, primitives.ButtonSoft, func() {
+								ui.Text(verLabel)
+							}).Style(contentBtnSm).OnClick(func() {
+								a.LoadCatalogVersions(projectID, title)
+							})
+							primitives.ButtonContent("Install "+title, primitives.ButtonPrimary, func() {
+								ui.Icon(assets.Icon("download")).Style(s.Width(14), s.Height(14))
+								ui.Text("Install")
+							}).Style(contentBtnSm).Disabled(func() bool {
+								return a.ContentState.Get().Installing != ""
+							}).OnClick(func() {
+								a.InstallCatalogItem(projectID, title)
+							})
 						})
-						primitives.ButtonContent("Install "+title, primitives.ButtonPrimary, func() {
-							ui.Icon(assets.Icon("download")).Style(s.Width(14), s.Height(14))
-							ui.Text("Install")
-						}).Style(contentBtnSm).Disabled(func() bool {
-							return a.ContentState.Get().Installing != ""
-						}).OnClick(func() {
-							a.InstallCatalogItem(projectID, title)
-						})
+						if isExpanded {
+							ui.Column().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(6), s.Radius(8), s.Background(theme.Strip)).Children(func() {
+								if st.LoadingVersions {
+									ui.Text("Loading compatible versions...").Style(contentSubText)
+								} else if len(st.Versions) == 0 {
+									ui.Text("No compatible versions found for this instance.").Style(contentSubText)
+								} else {
+									maxShow := min(len(st.Versions), 8)
+									ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+										for i := 0; i < maxShow; i++ {
+											ver := st.Versions[i]
+											vid := ver.ID
+											vLabel := ver.VersionNumber
+											if vLabel == "" {
+												vLabel = ver.Name
+											}
+											primitives.ToggleChip(vLabel, func() bool {
+												return a.ContentState.Get().SelectedVersionID == vid
+											}, func() {
+												a.SelectCatalogVersion(vid)
+											}).Style(chipPreset)
+										}
+									})
+									ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+										chosenID := st.SelectedVersionID
+										primitives.ButtonContent("Install selected version", primitives.ButtonPrimary, func() {
+											ui.Icon(assets.Icon("download")).Style(s.Width(14), s.Height(14))
+											ui.Text("Install selected")
+										}).Style(contentBtnSm).Disabled(func() bool {
+											cur := a.ContentState.Get()
+											return cur.Installing != "" || cur.SelectedVersionID == ""
+										}).OnClick(func() {
+											a.InstallCatalogVersion(projectID, title, chosenID)
+										})
+									})
+								}
+							})
+						}
 					})
 				}
 			})

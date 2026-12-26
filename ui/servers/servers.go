@@ -94,6 +94,7 @@ func View(a *appmodel.App) {
 	consoleDialog(a)
 	editServerDialog(a)
 	deleteServerDialog(a)
+	serverModrinthDialog(a)
 }
 
 func serverCard(a *appmodel.App, srv servers.Server, lanIP string) {
@@ -151,6 +152,17 @@ func serverCard(a *appmodel.App, srv servers.Server, lanIP string) {
 					}).Style(actionBtnSt).OnClick(func() { a.StartServer(srv.ID) })
 				}
 			})
+
+			if srv.Engine != servers.EngineVanilla {
+				browseLabel := "Mods"
+				if srv.Engine == servers.EnginePaper || srv.Engine == servers.EnginePurpur {
+					browseLabel = "Plugins"
+				}
+				primitives.ButtonContent("Browse "+browseLabel, primitives.ButtonSoft, func() {
+					ui.Icon(assets.Icon("box")).Style(s.Width(15), s.Height(15))
+					ui.Text(browseLabel)
+				}).Style(actionBtnSt).OnClick(func() { a.OpenServerModrinth(srv) })
+			}
 
 			primitives.IconButton("Server console", func() {
 				ui.Icon(assets.Icon("terminal-2")).Style(s.Width(17), s.Height(17))

@@ -87,6 +87,7 @@ func (a *App) InitServers() {
 			slices.Equal(x.Versions, y.Versions) && slices.Equal(x.EngineVersions, y.EngineVersions)
 	})
 	a.ServerEdit = ui.NewSignal(ServerEditState{})
+	a.InitServerModrinth()
 }
 
 // SetServers replaces the server list in the reactive store.
