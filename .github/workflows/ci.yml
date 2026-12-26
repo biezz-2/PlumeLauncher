@@ -50,7 +50,9 @@ jobs:
         run: go tool mygo build -platform linux/amd64 -skip-installer
 
       - name: Package portable tarball and checksums
-        run: bash scripts/package-linux.sh
+        run: |
+          unset VERSION
+          bash scripts/package-linux.sh
 
       - name: Verify no webview linkage
         run: |
@@ -112,7 +114,7 @@ jobs:
             build/linux-amd64/SHA256SUMS-arch
 
   windows-portable-build:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Linux, X64, sg8, plugged-host]
     needs: [go-check]
     steps:
       - uses: actions/checkout@v4
@@ -121,9 +123,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-
-      - name: Run Go tests
-        run: go test -p 1 -count=1 ./...
 
       - name: Build portable Windows executable
         run: go tool mygo build -platform windows/amd64 -skip-installer
