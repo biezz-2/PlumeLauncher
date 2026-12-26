@@ -429,23 +429,23 @@ func (c *Client) resolveInstallerLoader(ctx context.Context, loader, gameVersion
 	if err != nil {
 		return nil, err
 	}
-	// Include installer processor libraries in the merged version so the downloader fetches them too.
-	// Mark processor-only libraries via their normal Maven coordinates; deduplication in MergeVersions/ResolvePlan handles overlap.
+	// Keep installer processor libraries separate from runtime Libraries:
+	// ResolvePlan downloads both so RunClientProcessors can execute, while
+	// buildClasspath only puts runtime Libraries on the game classpath/module path.
 	merged := MergeVersions(detail, base)
 	if profile != nil && len(profile.Libraries) > 0 {
+		seen := make(map[string]struct{}, len(merged.Libraries)+len(profile.Libraries))
+		for _, existing := range merged.Libraries {
+			if existing.Name != "" {
+				seen[existing.Name] = struct{}{}
+			}
+		}
 		for _, lib := range profile.Libraries {
 			normalizeLibraryURL(&lib, defaultMaven)
 			if lib.Downloads != nil && lib.Downloads.Artifact.URL != "" {
-				// Avoid duplicating existing libraries
-				exists := false
-				for _, existing := range merged.Libraries {
-					if existing.Name == lib.Name {
-						exists = true
-						break
-					}
-				}
-				if !exists {
-					merged.Libraries = append(merged.Libraries, lib)
+				if _, exists := seen[lib.Name]; !exists {
+					seen[lib.Name] = struct{}{}
+					merged.ProcessorLibraries = append(merged.ProcessorLibraries, lib)
 				}
 			}
 		}

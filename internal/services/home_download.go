@@ -62,6 +62,16 @@ func (s *HomeService) InstallInstance(id string) error {
 		if err := transitionInstanceState(s.Events, s.Instances, id, instances.StateVerifying, op.ID); err != nil {
 			return err
 		}
+		if inst.Loader == instances.LoaderForge || inst.Loader == instances.LoaderNeoForge {
+			if procErr := s.runLoaderProcessors(op.CancelContext, inst); procErr != nil {
+				if errors.Is(procErr, context.Canceled) {
+					return s.cancelInstall(id, op, inst.State)
+				}
+				emit(s.Events, EventDownloadProgress, DownloadProgressEvent{OperationID: op.ID, InstanceID: id, Status: "failed", Error: procErr.Error()})
+				_ = transitionInstanceState(s.Events, s.Instances, id, instances.StateFailed, op.ID)
+				return NewIntegrityError("Unable to run loader installer processors: " + procErr.Error())
+			}
+		}
 		if err := transitionInstanceState(s.Events, s.Instances, id, instances.StateReady, op.ID); err != nil {
 			return err
 		}
@@ -241,6 +251,18 @@ func (s *HomeService) repairArtifacts(id string, inst *instances.Instance, plan 
 	}
 	if err := op.CancelContext.Err(); err != nil {
 		return s.cancelRepair(id, op, inst.State)
+	}
+	if inst.Loader == instances.LoaderForge || inst.Loader == instances.LoaderNeoForge {
+		if procErr := s.runLoaderProcessors(op.CancelContext, inst); procErr != nil {
+			if errors.Is(procErr, context.Canceled) {
+				return s.cancelRepair(id, op, inst.State)
+			}
+			emit(s.Events, EventDownloadProgress, DownloadProgressEvent{OperationID: op.ID, InstanceID: id, Status: "failed", Error: procErr.Error()})
+			if inst.State == instances.StateFailed || inst.State == instances.StateCrashed {
+				_ = transitionInstanceState(s.Events, s.Instances, id, instances.StateFailed, op.ID)
+			}
+			return NewIntegrityError("Unable to run loader installer processors: " + procErr.Error())
+		}
 	}
 	if inst.State == instances.StateFailed || inst.State == instances.StateCrashed {
 		if err := transitionInstanceState(s.Events, s.Instances, id, instances.StateVerifying, op.ID); err != nil {

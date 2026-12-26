@@ -94,6 +94,11 @@ func (s *HomeService) LaunchInstance(id string) (err error) {
 		}
 		javaPath = selected.Path
 	}
+	if inst.Loader == instances.LoaderForge || inst.Loader == instances.LoaderNeoForge {
+		if procErr := metadata.NewClient(s.DataRoot).RunClientProcessors(context.Background(), string(inst.Loader), inst.MCVersion, inst.LoaderVersion, javaPath); procErr != nil {
+			return NewIntegrityError("Unable to prepare loader game files: " + procErr.Error())
+		}
+	}
 	if err := launch.ApplyGPUPreference(javaPath, settings.GPUPreference); err != nil && s.Logger != nil {
 		s.Logger.Warn("apply GPU preference", "javaPath", javaPath, "preference", settings.GPUPreference, "error", err)
 	}

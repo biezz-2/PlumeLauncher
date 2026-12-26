@@ -140,7 +140,7 @@ func buildJvmArgs(version metadata.VersionDetail, opts Options) []string {
 	args = append(args, "-Duser.language=en", "-Duser.country=US")
 
 	// Launcher branding
-	args = append(args, "-Dlauncher.name=PlumeLauncher", "-Dlauncher.version=1.3.1")
+	args = append(args, "-Dlauncher.name=PlumeLauncher", "-Dlauncher.version=1.3.2")
 
 	// Classpath
 	if version.Arguments != nil && len(version.Arguments.JVM) > 0 {
@@ -327,7 +327,7 @@ func replaceVars(s string, version metadata.VersionDetail, opts Options) string 
 		"${version_type}":          "PlumeLauncher",
 		"${natives_directory}":     opts.NativesDir,
 		"${launcher_name}":         "PlumeLauncher",
-		"${launcher_version}":      "1.3.1",
+		"${launcher_version}":      "1.3.2",
 		"${classpath}":             buildClasspath(version, opts),
 		"${library_directory}":     libraryDirectory(opts),
 		"${classpath_separator}":   classpathSeparator(),
@@ -374,9 +374,17 @@ func buildClasspath(version metadata.VersionDetail, opts Options) string {
 	paths = append(paths, clientPath)
 
 	// Add allowed libraries (including locally extracted overlays such as OptiFine).
+	sys := launchSystem(opts)
 	libDir := metadata.ResolveLibraryDir()
+	seen := make(map[string]struct{}, len(version.Libraries)+1)
+	for _, p := range paths {
+		seen[classpathKey(p)] = struct{}{}
+	}
 	for _, lib := range version.Libraries {
-		if !metadata.ShouldDownload(lib.Rules, launchSystem(opts)) {
+		if !metadata.ShouldDownload(lib.Rules, sys) {
+			continue
+		}
+		if isMismatchedNativeArch(lib.Name, sys.Arch) {
 			continue
 		}
 		if lib.Downloads != nil && (lib.Downloads.Artifact.URL != "" || lib.Downloads.Artifact.Path != "") {
@@ -387,7 +395,13 @@ func buildClasspath(version metadata.VersionDetail, opts Options) string {
 			if path == "" {
 				continue
 			}
-			paths = append(paths, filepath.Join(root, libDir, path))
+			full := filepath.Join(root, libDir, path)
+			key := classpathKey(full)
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			paths = append(paths, full)
 		}
 	}
 
@@ -412,4 +426,35 @@ func classpathSeparator() string {
 		return ";"
 	}
 	return ":"
+}
+
+func classpathKey(path string) string {
+	clean := filepath.Clean(path)
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(clean)
+	}
+	return clean
+}
+
+// isMismatchedNativeArch filters out LWJGL/native classifier artifacts that target
+// a different CPU architecture when Mojang rules only filter by OS name.
+func isMismatchedNativeArch(mavenName, hostArch string) bool {
+	parts := strings.Split(mavenName, ":")
+	if len(parts) < 4 {
+		return false
+	}
+	classifier := strings.ToLower(strings.SplitN(parts[3], "@", 2)[0])
+	if !strings.Contains(classifier, "natives-") {
+		return false
+	}
+	switch hostArch {
+	case "x64":
+		return strings.HasSuffix(classifier, "-arm64") || strings.HasSuffix(classifier, "-x86") || strings.HasSuffix(classifier, "-arm32")
+	case "arm64":
+		return strings.HasSuffix(classifier, "-x86") || strings.HasSuffix(classifier, "-x86_64") || strings.HasSuffix(classifier, "-x64") || strings.HasSuffix(classifier, "-arm32")
+	case "x86":
+		return strings.HasSuffix(classifier, "-arm64") || strings.HasSuffix(classifier, "-x86_64") || strings.HasSuffix(classifier, "-x64") || strings.HasSuffix(classifier, "-arm32")
+	default:
+		return false
+	}
 }

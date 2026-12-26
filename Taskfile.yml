@@ -2,7 +2,7 @@ version: '3'
 
 vars:
   APP_NAME: "plume-launcher"
-  APP_VERSION: "1.3.1"
+  APP_VERSION: "1.3.2"
 
 tasks:
   dev:

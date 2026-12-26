@@ -3,6 +3,7 @@ package launch_test
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"plumelauncher/internal/launch"
@@ -339,4 +340,69 @@ func TestBuildArgumentsUsesLoaderParentJar(t *testing.T) {
 		}
 	}
 	t.Fatal("missing classpath")
+}
+
+func TestBuildClasspathExcludesProcessorLibrariesAndDeduplicates(t *testing.T) {
+	version := metadata.VersionDetail{
+		ID:        "1.21.11-forge-61.2.6",
+		Jar:       "1.21.11",
+		MainClass: "net.minecraftforge.bootstrap.ForgeBootstrap",
+		Arguments: &metadata.Arguments{
+			JVM: []metadata.Argument{
+				{StringValue: "-cp"},
+				{StringValue: "${classpath}"},
+			},
+			Game: []metadata.Argument{
+				{StringValue: "--launchTarget"},
+				{StringValue: "forge_client"},
+			},
+		},
+		Libraries: []metadata.Library{
+			{
+				Name: "net.sf.jopt-simple:jopt-simple:5.0.4",
+				Downloads: &metadata.LibraryDownloads{Artifact: metadata.DownloadInfo{
+					Path: "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+				}},
+			},
+			{
+				Name: "net.sf.jopt-simple:jopt-simple:5.0.4",
+				Downloads: &metadata.LibraryDownloads{Artifact: metadata.DownloadInfo{
+					Path: "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+				}},
+			},
+		},
+		ProcessorLibraries: []metadata.Library{
+			{
+				Name: "net.sf.jopt-simple:jopt-simple:6.0-alpha-3",
+				Downloads: &metadata.LibraryDownloads{Artifact: metadata.DownloadInfo{
+					Path: "net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.jar",
+				}},
+			},
+		},
+	}
+	args, err := launch.BuildArguments(version, launch.Options{
+		PlayerName:    "TestPlayer",
+		UUID:          "00000000-0000-0000-0000-000000000000",
+		GameDir:       t.TempDir(),
+		ClasspathRoot: t.TempDir(),
+	})
+	if err != nil {
+		t.Fatalf("BuildArguments: %v", err)
+	}
+	var cp string
+	for i := 0; i < len(args)-1; i++ {
+		if args[i] == "-cp" {
+			cp = args[i+1]
+			break
+		}
+	}
+	if cp == "" {
+		t.Fatal("missing -cp argument")
+	}
+	if strings.Contains(cp, "6.0-alpha-3") {
+		t.Fatalf("processor library leaked into classpath: %s", cp)
+	}
+	if strings.Count(cp, "jopt-simple-5.0.4.jar") != 1 {
+		t.Fatalf("expected jopt-simple-5.0.4.jar exactly once, got classpath: %s", cp)
+	}
 }

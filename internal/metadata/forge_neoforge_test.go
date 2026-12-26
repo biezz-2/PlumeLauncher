@@ -127,3 +127,40 @@ func createZip(t *testing.T, path string, files map[string]string) {
 		t.Fatal(err)
 	}
 }
+
+func TestResolvePlanIncludesProcessorLibrariesSeparately(t *testing.T) {
+	detail := VersionDetail{
+		ID: "1.21.11-forge-61.2.6",
+		Libraries: []Library{
+			{
+				Name: "net.sf.jopt-simple:jopt-simple:5.0.4",
+				Downloads: &LibraryDownloads{Artifact: DownloadInfo{
+					Path: "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+					URL:  "https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+				}},
+			},
+		},
+		ProcessorLibraries: []Library{
+			{
+				Name: "net.sf.jopt-simple:jopt-simple:6.0-alpha-3",
+				Downloads: &LibraryDownloads{Artifact: DownloadInfo{
+					Path: "net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.jar",
+					URL:  "https://maven.minecraftforge.net/net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.jar",
+				}},
+			},
+		},
+	}
+	plan := ResolvePlan(detail, SystemInfo{OS: "windows", Arch: "x64"})
+	var foundRuntime, foundProc bool
+	for _, a := range plan.Artifacts {
+		if a.Path == "libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar" {
+			foundRuntime = true
+		}
+		if a.Path == "libraries/net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.jar" {
+			foundProc = true
+		}
+	}
+	if !foundRuntime || !foundProc {
+		t.Fatalf("ResolvePlan missing artifacts: runtime=%v proc=%v", foundRuntime, foundProc)
+	}
+}
